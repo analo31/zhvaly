@@ -1250,3 +1250,185 @@ kbd {
   right: 98px;
   bottom: 86px;
 }
+#pick {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 34%,
+      #1a0d0499);
+}
+#pickD i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #fff3;
+  box-shadow: 0 0 0 2px #0006;
+}
+#pickD i.on {
+  border-color: #ffcf4a;
+  background: #ffcf4a66;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  box-shadow: 0 0 0 3px #0007, 0 0 18px #ffcf4a;
+}
+#pickD i.lock {
+  opacity: .4;
+  border-style: dashed;
+}
+#pickB {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 18px;
+  white-space: nowrap;
+}
+#pickB b {
+  font:
+    900 34px/1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  color: #ffcf4a;
+  display: block;
+}
+#pickB b::first-letter {
+  text-transform: uppercase;
+}
+#pickT {
+  width: 200px;
+  height: 7px;
+  margin: 8px auto 0;
+}
+#pickT i {
+  background: #fff;
+}
+.aiming #plates,
+.aiming #top,
+.aiming #msg,
+.aiming #node,
+.aiming #bU,
+.aiming #marks,
+.aiming #combo {
+  visibility: hidden;
+}
+#finB {
+  position: relative;
+  overflow: hidden;
+}
+#finB::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(82%/var(--n,5) - 3px),
+      #0009 calc(82%/var(--n,5) - 3px) calc(82%/var(--n,5)));
+  margin-left: 18%;
+}
+#finT.hit {
+  animation: fh .3s;
+}
+@keyframes fh {
+  0% {
+    color: #ff4a30;
+    letter-spacing: .12em;
+  }
+}
+#btns #bL img {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+#btns #bL em {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #5fd04a;
+  color: #10240a;
+  font: 800 14px/20px "Sofia Sans", sans-serif;
+  text-align: center;
+}
+#btns #bL.off em {
+  background: #777;
+  color: #fff;
+}
+.touch #btns #bL {
+  overflow: visible;
+  border-color: #5fd04a;
+}
+.touch #btns #bL em {
+  right: -3px;
+  top: -3px;
+}
+#marks .h {
+  color: #a9ff8e;
+}
+#marks .h::before {
+  border-color: #5fd04a;
+  background: #5fd04a99;
+}
+#fin > i {
+  height: 13%;
+}
+#fin > div {
+  bottom: 1.5%;
+  width: min(560px, 74%);
+}
+#finT {
+  font-size: 40px;
+  display: inline-block;
+  margin-right: 14px;
+}
+#finH {
+  font-size: 15px;
+}
+#fin .bar {
+  height: 14px;
+  margin: 5px 0 0;
+}
+.sm #finT {
+  font-size: 26px;
+}
+.sm #fin .bar {
+  height: 10px;
+  margin-top: 2px;
+}
+.sm #finH {
+  font-size: 13px;
+}
+#fin > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+}
+#finB {
+  order: 3;
+  width: 100%;
+}
