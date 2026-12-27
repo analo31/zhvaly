@@ -27938,7 +27938,15 @@
   var $ = (id) => document.getElementById(id);
   var T3 = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches;
   if (T3) document.body.classList.add("touch");
-  var renderer = new WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
+  function make3d() {
+    try {
+      return new WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
+    } catch (e) {
+      $("loadt").textContent = "\u0412 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u0430 3D-\u0433\u0440\u0430\u0444\u0438\u043A\u0430 (WebGL). \u041E\u0442\u043A\u0440\u043E\u0439 \u0438\u0433\u0440\u0443 \u0432 \u0434\u0440\u0443\u0433\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0438\u043B\u0438 \u0432\u043A\u043B\u044E\u0447\u0438 \u0430\u043F\u043F\u0430\u0440\u0430\u0442\u043D\u043E\u0435 \u0443\u0441\u043A\u043E\u0440\u0435\u043D\u0438\u0435 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.";
+      throw e;
+    }
+  }
+  var renderer = make3d();
   var OLD = !renderer.capabilities.isWebGL2;
   renderer.toneMapping = NoToneMapping;
   renderer.shadowMap.enabled = !OLD;
