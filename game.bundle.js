@@ -255,8 +255,8 @@
   function euclideanModulo(n2, m) {
     return (n2 % m + m) % m;
   }
-  function mapLinear(x, a1, a2, b1, b2) {
-    return b1 + (x - a1) * (b2 - b1) / (a2 - a1);
+  function mapLinear(x, a1, a2, b1, b22) {
+    return b1 + (x - a1) * (b22 - b1) / (a2 - a1);
   }
   function inverseLerp(x, y, value) {
     if (x !== y) {
@@ -7443,13 +7443,13 @@
       let height2 = 2 * top;
       let width = this.aspect * height2;
       let left2 = -0.5 * width;
-      const view = this.view;
+      const view2 = this.view;
       if (this.view !== null && this.view.enabled) {
-        const fullWidth = view.fullWidth, fullHeight = view.fullHeight;
-        left2 += view.offsetX * width / fullWidth;
-        top -= view.offsetY * height2 / fullHeight;
-        width *= view.width / fullWidth;
-        height2 *= view.height / fullHeight;
+        const fullWidth = view2.fullWidth, fullHeight = view2.fullHeight;
+        left2 += view2.offsetX * width / fullWidth;
+        top -= view2.offsetY * height2 / fullHeight;
+        width *= view2.width / fullWidth;
+        height2 *= view2.height / fullHeight;
       }
       const skew = this.filmOffset;
       if (skew !== 0) left2 += near * skew / this.getFilmWidth();
@@ -16008,12 +16008,12 @@
             cameraXRNeedsUpdate = true;
           }
           for (let i = 0; i < views.length; i++) {
-            const view = views[i];
+            const view2 = views[i];
             let viewport = null;
             if (glBaseLayer !== null) {
-              viewport = glBaseLayer.getViewport(view);
+              viewport = glBaseLayer.getViewport(view2);
             } else {
-              const glSubImage = glBinding.getViewSubImage(glProjLayer, view);
+              const glSubImage = glBinding.getViewSubImage(glProjLayer, view2);
               viewport = glSubImage.viewport;
               if (i === 0) {
                 renderer2.setRenderTargetTextures(
@@ -16031,9 +16031,9 @@
               camera.viewport = new Vector4();
               cameras[i] = camera;
             }
-            camera.matrix.fromArray(view.transform.matrix);
+            camera.matrix.fromArray(view2.transform.matrix);
             camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
-            camera.projectionMatrix.fromArray(view.projectionMatrix);
+            camera.projectionMatrix.fromArray(view2.projectionMatrix);
             camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
             camera.viewport.set(viewport.x, viewport.y, viewport.width, viewport.height);
             if (i === 0) {
@@ -19555,6 +19555,66 @@
     }
     static fromJSON(data) {
       return new _SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
+    }
+  };
+  var TorusGeometry = class _TorusGeometry extends BufferGeometry {
+    constructor(radius = 1, tube = 0.4, radialSegments = 12, tubularSegments = 48, arc = Math.PI * 2) {
+      super();
+      this.type = "TorusGeometry";
+      this.parameters = {
+        radius,
+        tube,
+        radialSegments,
+        tubularSegments,
+        arc
+      };
+      radialSegments = Math.floor(radialSegments);
+      tubularSegments = Math.floor(tubularSegments);
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      const center = new Vector3();
+      const vertex2 = new Vector3();
+      const normal = new Vector3();
+      for (let j = 0; j <= radialSegments; j++) {
+        for (let i = 0; i <= tubularSegments; i++) {
+          const u = i / tubularSegments * arc;
+          const v = j / radialSegments * Math.PI * 2;
+          vertex2.x = (radius + tube * Math.cos(v)) * Math.cos(u);
+          vertex2.y = (radius + tube * Math.cos(v)) * Math.sin(u);
+          vertex2.z = tube * Math.sin(v);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          center.x = radius * Math.cos(u);
+          center.y = radius * Math.sin(u);
+          normal.subVectors(vertex2, center).normalize();
+          normals.push(normal.x, normal.y, normal.z);
+          uvs.push(i / tubularSegments);
+          uvs.push(j / radialSegments);
+        }
+      }
+      for (let j = 1; j <= radialSegments; j++) {
+        for (let i = 1; i <= tubularSegments; i++) {
+          const a = (tubularSegments + 1) * j + i - 1;
+          const b = (tubularSegments + 1) * (j - 1) + i - 1;
+          const c = (tubularSegments + 1) * (j - 1) + i;
+          const d = (tubularSegments + 1) * j + i;
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    static fromJSON(data) {
+      return new _TorusGeometry(data.radius, data.tube, data.radialSegments, data.tubularSegments, data.arc);
     }
   };
   var MeshStandardMaterial = class extends Material {
@@ -24501,8 +24561,11 @@
   };
 
   // mats.js
-  var U = { t: { value: 0 }, me: { value: new Vector3(0, -99, 0) }, cam: { value: new Vector3() }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color(1, 1, 1) }, fade: { value: 0 }, tr: { value: null }, far: { value: 58 }, pb: { value: 1 } };
-  ShaderChunk.opaque_fragment = "#ifdef STANDARD\n{ float L0=max(dot(outgoingLight,vec3(.3,.59,.11)),1e-4); float s0=log2(L0*9.+1.)*2.1; float f0=floor(s0); float L1=(exp2((f0+smoothstep(.3,.7,s0-f0))/2.1)-1.)/9.; outgoingLight*=mix(1.,L1/L0,.62); }\n#endif\n" + ShaderChunk.opaque_fragment;
+  var U = { t: { value: 0 }, me: { value: new Vector3(0, -99, 0) }, cam: { value: new Vector3() }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color(1, 1, 1) }, fade: { value: 0 }, tr: { value: null }, far: { value: 58 }, pb: { value: 1 }, seg: { value: new Vector3() }, fogC: { value: new Color(1, 0.8, 0.5) } };
+  ShaderChunk.opaque_fragment = "#ifdef STANDARD\n{ float L0=max(dot(outgoingLight,vec3(.3,.59,.11)),1e-4); float s0=log2(L0*9.+1.)*2.1; float f0=floor(s0); float L1=(exp2((f0+smoothstep(.3,.7,s0-f0))/2.1)-1.)/9.; outgoingLight*=mix(1.,L1/L0,.5); }\n#endif\n" + ShaderChunk.opaque_fragment;
+  ShaderChunk.tonemapping_fragment = "#if defined( TONE_MAPPING )\n gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );\n#else\n gl_FragColor.rgb = gl_FragColor.rgb / (1. + max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)));\n#endif";
+  ShaderChunk.fog_pars_fragment += "\n#if defined(USE_FOG) && defined(STANDARD)\nuniform vec3 fogSun,fogSunC;\n#endif";
+  ShaderChunk.fog_fragment = "#ifdef USE_FOG\n float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); vec3 fgc=fogColor;\n#ifdef STANDARD\n fgc=mix(fgc,fogSunC,pow(max(dot(normalize(-vViewPosition),fogSun),0.),5.)*.75);\n#endif\n fgc=fgc/(1.+max(fgc.r,max(fgc.g,fgc.b)));\n#if defined( TONE_MAPPING )\n fgc=fogColor*.8;\n#endif\n gl_FragColor.rgb = mix( gl_FragColor.rgb, fgc, fogFactor );\n#endif";
   var base = new URL("assets/", document.baseURI).href;
   var T = {};
   var raw = {};
@@ -24557,13 +24620,13 @@
     return envs[n2];
   }
   var nv = (v) => new Vector2(v, v);
-  var std = (o2) => new MeshStandardMaterial({ vertexColors: true, ...o2 });
-  var BACK = "float bk=pow(saturate(dot(normalize(vViewPosition),-uSun)),2.5); outgoingLight+=diffuseColor.rgb*uSunC*(bk*.3+.03)*vTr;\n#include <opaque_fragment>";
+  var std = (o2) => new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, shadowSide: DoubleSide, ...o2 });
+  var BACK = "float bk=pow(saturate(dot(normalize(vViewPosition),-uSun)),2.5); outgoingLight+=diffuseColor.rgb*uSunC*(bk*.42+.04)*vTr;\n#include <opaque_fragment>";
   function foliage(o2, wind) {
     const m = std({ side: DoubleSide, roughness: 0.62, envMapIntensity: 0.75, ...o2 });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uT: U.t, uMe: U.me, uCam: U.cam, uSun: U.sun, uSunC: U.sunC, uTr: U.tr, uFar: U.far, uPb: U.pb });
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vTr; varying vec2 vGu; varying vec3 vGw; uniform float uT,uFar,uPb; uniform vec3 uMe,uCam; uniform sampler2D uTr;\nvec2 awaySeg(vec2 p,out float d){vec2 a=uMe.xz,b=uCam.xz-a;float t=clamp(dot(p-a,b)/max(dot(b,b),.0001),0.,1.);vec2 v=p-a-b*t;d=length(v);return v/max(d,.001);}");
+      Object.assign(s.uniforms, { uT: U.t, uMe: U.me, uCam: U.cam, uSun: U.sun, uSunC: U.sunC, uTr: U.tr, uSeg: U.seg, uFar: U.far, uPb: U.pb });
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vTr; varying vec2 vGu; varying vec3 vGw; uniform float uT,uFar,uPb; uniform vec3 uMe,uCam,uSeg; uniform sampler2D uTr;\nvec2 awaySeg(vec2 p,out float d){vec2 a=uMe.xz,b=uSeg.xz-a;float t=clamp(dot(p-a,b)/max(dot(b,b),.0001),0.,1.);vec2 v=p-a-b*t;d=length(v);return v/max(d,.001);}");
       if (wind) s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "vec3 objectNormal=normalize(mix(vec3(normal),vec3(0.,1.,0.),.72));").replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalMatrix*normalize(mat3(instanceMatrix)*objectNormal);");
       s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "vTr=1.; vGu=uv; vec4 wp=instanceMatrix*vec4(transformed,1.); vec3 bp=instanceMatrix[3].xyz; float hh=max(0.,wp.y-bp.y); float dd; vec2 aw=awaySeg(mix(bp.xz,wp.xz,".concat(wind ? ".35" : "0.", "),dd);\n      ").concat(wind ? "float sh=1.-smoothstep(uFar-14.,uFar,distance(bp,uCam)); hh*=sh; vec4 tp=texture2D(uTr,(mix(bp.xz,wp.xz,.5)+82.)/164.);\n      float gu=sin(bp.x*.075+bp.z*.05-uT*1.25+sin(bp.z*.04)*2.); vec2 L=vec2(.75,.5)*(.10+.13*gu*gu*step(0.,gu))+.045*vec2(sin(uT*2.3+bp.x*.9+position.x*2.),cos(uT*1.9+bp.z*.8+position.z*2.)); L+=(tp.xy*255.-128.)/78.; L+=aw*(1.-smoothstep(.4,2.3*uPb,dd))*1.7*step(-50.,uMe.y); float th=length(L); vec2 dr=L/max(th,.0001); th=min(th,1.42)*smoothstep(0.,2.6,hh+.3); wp.xz+=dr*sin(th)*hh; wp.y=bp.y+cos(th)*hh; wp.xyz=mix(vec3(bp.x,bp.y-.3,bp.z),wp.xyz,step(.001,sh));" : "float pu=1.-smoothstep(4.5,9.,dd); pu*=step(-50.,uMe.y); wp.y=mix(wp.y,bp.y-.35,pu);", "\n       vGw=wp.xyz; vec4 mvPosition=viewMatrix*modelMatrix*wp; gl_Position=projectionMatrix*mvPosition;"));
       if (wind) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;");
@@ -24575,7 +24638,7 @@
   function buildMats() {
     const M2 = {};
     M2.rock = std({ map: T.rock, normalMap: T.rock_n, normalScale: nv(0.7), roughness: 0.85, color: 16777215 });
-    M2.bark = std({ map: T.bark, normalMap: T.bark_n, normalScale: nv(0.9), roughness: 0.9 });
+    M2.bark = std({ map: T.bark, normalMap: T.bark_n, normalScale: nv(0.6), roughness: 0.9 });
     M2.smooth = std({ normalMap: T.micro_n, normalScale: nv(0.2), roughness: 0.55 });
     M2.leaf = foliage({ map: T.leaf, normalMap: T.leaf_n, normalScale: nv(0.5) });
     M2.grass = foliage({ roughness: 0.85, envMapIntensity: 0.55 }, true);
@@ -24587,7 +24650,7 @@
     M2.ground = std({ normalMap: T.micro_n, normalScale: nv(0.55), roughness: 0.96, envMapIntensity: 0.8 });
     const mic = T.micro_n.clone();
     mic.needsUpdate = true;
-    M2.bug = std({ roughness: 0.34, normalMap: mic, normalScale: nv(0.35), envMapIntensity: 1.1 });
+    M2.bug = std({ roughness: 0.34, normalMap: mic, normalScale: nv(0.35), envMapIntensity: 0.95 });
     M2.bug.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.5); outgoingLight+=fr*(diffuseColor.rgb*.7+vec3(.05,.055,.06));\n#include <opaque_fragment>");
     };
@@ -24596,6 +24659,16 @@
     M2.line.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.); vec3 on=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*normal); mvPosition.xyz+=on*clamp(-mvPosition.z*.0026,.008,.06); gl_Position=projectionMatrix*mvPosition;").replace("#include <begin_vertex>", "#include <begin_vertex>");
     };
+    for (const k in M2) {
+      const m = M2[k], f = m.onBeforeCompile, kk = m.customProgramCacheKey;
+      if (!m.isMeshStandardMaterial) continue;
+      m.onBeforeCompile = (s, r) => {
+        s.uniforms.fogSun = U.sun;
+        s.uniforms.fogSunC = U.fogC;
+        f && f.call(m, s, r);
+      };
+      m.customProgramCacheKey = () => k + (kk ? kk.call(m) : "");
+    }
     return M2;
   }
 
@@ -24916,10 +24989,10 @@
   }
   var NESTS = [{ n: "\u041D\u043E\u0440\u0430", x: -60, z: -58 }, { n: "\u041D\u043E\u0440\u0430", x: 63, z: -50 }, { n: "\u041D\u043E\u0440\u0430", x: 54, z: 60 }, { n: "\u041D\u043E\u0440\u0430", x: -62, z: 50 }];
   var BIOMES = {
-    glade: { n: "\u041F\u043E\u043B\u044F\u043D\u0430", d: "\u0410\u0440\u0435\u043D\u0430 \u0441\u0440\u0435\u0434\u0438 \u0432\u044B\u0441\u043E\u043A\u043E\u0439 \u0442\u0440\u0430\u0432\u044B. \u0422\u0440\u0430\u0432\u0430 \u043F\u0440\u044F\u0447\u0435\u0442, \u043F\u0440\u0438\u0433\u0438\u0431\u0430\u0435\u0442\u0441\u044F \u043F\u043E\u0434 \u0442\u043E\u0431\u043E\u0439 \u0438 \u0432\u044B\u0434\u0430\u0451\u0442 \u0431\u0435\u0433\u0443\u0449\u0438\u0445.", sky: ["#9fae9b", "#d8cfae"], th: "#6b5a35", env: "forest", ei: 0.8, sunD: [0.717, 43], sun: 16769981, sunI: 3.5, fog: 11450020, fd: 52e-4, dome: 0.8, ex: 0.95, tint: [1.02, 1, 0.95], hues: [[0.17, 0.21, 0.06], [0.21, 0.23, 0.075], [0.33, 0.27, 0.11]], dens: 0.5 },
-    forest: { n: "\u0421\u0442\u0430\u0440\u044B\u0439 \u043F\u0435\u043D\u044C", d: "\u0412 \u0446\u0435\u043D\u0442\u0440\u0435 \u043F\u0435\u043D\u044C \u0441 \u0434\u0443\u043F\u043B\u043E\u043C: \u0441\u0430\u043C\u044B\u0439 \u0436\u0438\u0440\u043D\u044B\u0439 \u043B\u0443\u0442 \u0438 \u0441\u0430\u043C\u0430\u044F \u0436\u0451\u0441\u0442\u043A\u0430\u044F \u0434\u0440\u0430\u043A\u0430. \u0412\u043E\u043A\u0440\u0443\u0433 \u0431\u0440\u0435\u0432\u043D\u043E-\u0442\u043E\u043D\u043D\u0435\u043B\u044C, \u0433\u0440\u0438\u0431\u043D\u0430\u044F \u0440\u043E\u0449\u0430, \u043F\u0430\u043F\u043E\u0440\u043E\u0442\u043D\u0438\u043A\u0438 \u0438 \u043B\u0443\u0436\u0430.", sky: ["#7d9490", "#cfcfa6"], th: "#4a3a22", env: "forest", ei: 0.8, sunD: [0.717, 47], sun: 16769205, sunI: 3.3, fog: 10003080, fd: 8e-3, dome: 0.8, ex: 0.92, tint: [1.02, 1, 0.95], hues: [[0.13, 0.19, 0.055], [0.17, 0.2, 0.06], [0.28, 0.22, 0.09]], dens: 0.5 },
-    meadow: { n: "\u0417\u0430\u0431\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0441\u0430\u0434", d: "\u0420\u0443\u0447\u0435\u0439 \u0441 \u0434\u043E\u0449\u0430\u0442\u044B\u043C\u0438 \u043C\u043E\u0441\u0442\u0430\u043C\u0438, \u0440\u0430\u0437\u0431\u0438\u0442\u044B\u0439 \u0433\u043E\u0440\u0448\u043E\u043A, \u0440\u0436\u0430\u0432\u0430\u044F \u0431\u0430\u043D\u043A\u0430 \u0438 \u0446\u0432\u0435\u0442\u043D\u0438\u043A. \u041F\u043E \u0442\u0440\u043E\u043F\u0430\u043C \u0431\u0435\u0433\u0430\u044E\u0442, \u0432 \u0442\u0440\u0430\u0432\u0435 \u043F\u0440\u044F\u0447\u0443\u0442\u0441\u044F.", sky: ["#8fa9b8", "#e6dcb8"], th: "#5d6b34", env: "meadow", ei: 1, sunD: [0.627, 40], sun: 16771784, sunI: 3.4, fog: 11845552, fd: 7e-3, dome: 0.75, ex: 0.92, tint: [1.02, 1, 0.96], hues: [[0.14, 0.22, 0.06], [0.19, 0.24, 0.07], [0.3, 0.26, 0.1]], dens: 0.56 },
-    scan: { n: "\u0422\u0432\u043E\u0439 \u0441\u043A\u0430\u043D", d: "\u0421\u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0440\u0443\u0439 \u043B\u044E\u0431\u043E\u0435 \u043C\u0435\u0441\u0442\u043E, \u0438 \u043E\u043D\u043E \u0441\u0442\u0430\u043D\u0435\u0442 \u043A\u0430\u0440\u0442\u043E\u0439.", sky: ["#c8b496", "#eee0c8"], th: "#a87b4c", env: "room", ei: 0.9, sunD: [0.4, 42], sun: 16772296, sunI: 2.6, fog: 13351839, fd: 55e-4, dome: 0.75, ex: 0.88, tint: [1, 1, 0.98], hues: [[0.16, 0.21, 0.06], [0.2, 0.22, 0.07], [0.3, 0.25, 0.1]], dens: 0.3 }
+    glade: { n: "\u041F\u043E\u043B\u044F\u043D\u0430", d: "", sky: ["#4f86c6", "#ffd98a"], th: "#5c6b2c", env: "forest", ei: 0.5, sunD: [0.62, 27], sun: 16764812, sunI: 4.3, fog: 11125976, fogC: 16762490, fd: 3e-3, dome: 0.5, ex: 0.9, tint: [1.02, 1, 0.97], hues: [[0.06, 0.16, 0.02], [0.1, 0.19, 0.025], [0.24, 0.2, 0.05]], dens: 0.5 },
+    forest: { n: "\u0421\u0442\u0430\u0440\u044B\u0439 \u043F\u0435\u043D\u044C", d: "", sky: ["#4f86c6", "#ffd98a"], th: "#4a3a22", env: "forest", ei: 0.5, sunD: [0.62, 32], sun: 16765590, sunI: 4.2, fog: 10468042, fogC: 16762490, fd: 34e-4, dome: 0.5, ex: 0.9, tint: [1.02, 1, 0.97], hues: [[0.05, 0.14, 0.025], [0.09, 0.165, 0.03], [0.22, 0.17, 0.05]], dens: 0.5 },
+    meadow: { n: "\u0417\u0430\u0431\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0441\u0430\u0434", d: "", sky: ["#5f8fe0", "#e8f0ff"], th: "#5d6b34", env: "meadow", ei: 0.48, sunD: [0.627, 42], sun: 16773324, sunI: 3.9, fog: 10338280, fogC: 16770744, fd: 32e-4, dome: 0.42, ex: 0.9, tint: [1, 1, 1], hues: [[0.055, 0.17, 0.02], [0.095, 0.2, 0.03], [0.23, 0.2, 0.05]], dens: 0.56 },
+    scan: { n: "\u0422\u0432\u043E\u0439 \u0441\u043A\u0430\u043D", d: "\u0421\u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0440\u0443\u0439 \u043B\u044E\u0431\u043E\u0435 \u043C\u0435\u0441\u0442\u043E, \u0438 \u043E\u043D\u043E \u0441\u0442\u0430\u043D\u0435\u0442 \u043A\u0430\u0440\u0442\u043E\u0439.", sky: ["#c8b496", "#eee0c8"], th: "#a87b4c", env: "room", ei: 0.8, sunD: [0.4, 42], sun: 16769716, sunI: 4.2, fog: 13351839, fogC: 16768160, fd: 55e-4, dome: 0.75, ex: 0.88, tint: [1, 1, 0.98], hues: [[0.16, 0.21, 0.06], [0.2, 0.22, 0.07], [0.3, 0.25, 0.1]], dens: 0.3 }
   };
   var PT = { fern: [0.19, 0.22, 0.09], straw: [0.25, 0.25, 0.13], daisy: [0.34, 0.33, 0.31], bell: [0.3, 0.3, 0.3], dandy: [0.33, 0.32, 0.29] };
   var PLACES = {
@@ -25170,9 +25243,9 @@
           r0 += (1 - dry) * 0.12;
           g0 += (1 - dry) * 0.09;
           b0 += (1 - dry) * 0.055;
-          r0 += (0.1 - r0) * gr2 * 0.6;
-          g0 += (0.105 - g0) * gr2 * 0.6;
-          b0 += (0.045 - b0) * gr2 * 0.6;
+          r0 += (0.095 - r0) * gr2 * 0.85;
+          g0 += (0.125 - g0) * gr2 * 0.85;
+          b0 += (0.03 - b0) * gr2 * 0.85;
           const wt = wet.length ? sst(-0.9, -1.8, y) : 0, k = ao * (0.84 + 0.32 * v) * (1 - wt * 0.5);
           C[a * 4] = mn(65535, 65535 * r0 * k);
           C[a * 4 + 1] = mn(65535, 65535 * g0 * k);
@@ -25238,8 +25311,8 @@
         for (let i = 0; i < n2; i++) {
           const p = o2.pts[i], p2 = o2.pts[(i + 1) % n2], nx = (p[0] + p2[0]) / 2 - cx, nz = (p[1] + p2[1]) / 2 - cz, l = hyp(nx, nz) || 1;
           for (let s = 0; s < 4; s++) {
-            const a2 = ins(p, lv[s][0]), b2 = ins(p2, lv[s][0]), c = ins(p2, lv[s + 1][0]), d = ins(p, lv[s + 1][0]), up = s > 1 ? 0.5 * (s - 1) : 0, nn = [nx / l * (1 - up * 0.6), up, nz / l * (1 - up * 0.6)], k0 = lv[s][2], k1 = lv[s + 1][2];
-            tri([a2[0], lv[s][1], a2[1]], [b2[0], lv[s][1], b2[1]], [c[0], lv[s + 1][1], c[1]], nn, [[k0, k0, k0], [k0, k0, k0], [k1, k1, k1]]);
+            const a2 = ins(p, lv[s][0]), b3 = ins(p2, lv[s][0]), c = ins(p2, lv[s + 1][0]), d = ins(p, lv[s + 1][0]), up = s > 1 ? 0.5 * (s - 1) : 0, nn = [nx / l * (1 - up * 0.6), up, nz / l * (1 - up * 0.6)], k0 = lv[s][2], k1 = lv[s + 1][2];
+            tri([a2[0], lv[s][1], a2[1]], [b3[0], lv[s][1], b3[1]], [c[0], lv[s + 1][1], c[1]], nn, [[k0, k0, k0], [k0, k0, k0], [k1, k1, k1]]);
             tri([a2[0], lv[s][1], a2[1]], [c[0], lv[s + 1][1], c[1]], [d[0], lv[s + 1][1], d[1]], nn, [[k0, k0, k0], [k1, k1, k1], [k1, k1, k1]]);
           }
           const a = ins(p, 0.9), b = ins(p2, 0.9);
@@ -25298,9 +25371,9 @@
         const bx = crx(z);
         solid("plank", "plank", bx, mx(H(bx - 13, z), H(bx + 13, z)) + 0.55, z, 0.12, 1, 0, 17, [0.85, 0.82, 0.78]);
         free.push([bx, z, 9]);
-        const b2 = crx(-52);
-        solid("plank", "plank", b2, mx(H(b2 - 13, -52), H(b2 + 13, -52)) + 0.5, -52, -0.2, 1, 0, 17, [0.8, 0.78, 0.74]);
-        free.push([b2, -52, 9]);
+        const b22 = crx(-52);
+        solid("plank", "plank", b22, mx(H(b22 - 13, -52), H(b22 + 13, -52)) + 0.5, -52, -0.2, 1, 0, 17, [0.8, 0.78, 0.74]);
+        free.push([b22, -52, 9]);
         const b3 = crx(58);
         solid("plank", "plank", b3, mx(H(b3 - 13, 58), H(b3 + 13, 58)) + 0.5, 58, 0.1, 1, 0, 17, [0.8, 0.78, 0.74]);
         free.push([b3, 58, 9]);
@@ -25524,7 +25597,7 @@
       const n2 = k.split(":")[0], im = build(n2, l, 1);
       im.castShadow = false;
     }
-    const shaft = new ShaderMaterial({ transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, uniforms: { uT: U.t, c: { value: new Color(B.sun) }, k: { value: forest ? 0.035 : 0.015 } }, vertexShader: "varying vec2 u;varying float d;varying float s;uniform float uT;void main(){u=uv;s=sin(uT*.3+instanceMatrix[3].x)*.35+.75;vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}", fragmentShader: "varying vec2 u;varying float d;varying float s;uniform vec3 c;uniform float k;void main(){float a=smoothstep(0.,.5,u.x)*smoothstep(1.,.5,u.x)*smoothstep(0.,.25,u.y)*smoothstep(1.,.6,u.y)*smoothstep(3.,14.,d)*smoothstep(95.,40.,d);gl_FragColor=vec4(c*a*k*s,1.);}" }), sh = new InstancedMesh(new PlaneGeometry(1, 1), shaft, 60);
+    const shaft = new ShaderMaterial({ transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, uniforms: { uT: U.t, c: { value: new Color(B.sun) }, k: { value: forest ? 0.035 : 0.015 } }, vertexShader: "varying vec2 u;varying float d;varying float s;uniform float uT;void main(){u=uv;s=sin(uT*.3+instanceMatrix[3].x)*.35+.75;vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}", fragmentShader: "varying vec2 u;varying float d;varying float s;uniform vec3 c;uniform float k;void main(){float a=smoothstep(0.,.5,u.x)*smoothstep(1.,.5,u.x)*smoothstep(0.,.25,u.y)*smoothstep(1.,.6,u.y)*smoothstep(3.,14.,d)*smoothstep(95.,40.,d);gl_FragColor=vec4(c*a*k*s*.5,1.);}" }), sh = new InstancedMesh(new PlaneGeometry(1, 1), shaft, 60);
     for (let i = 0; i < 60; i++) {
       const x = rr(-75, 75), z = rr(-75, 75), d = SUN.clone();
       q3.setFromUnitVectors(new Vector3(0, 1, 0), d);
@@ -25571,7 +25644,7 @@
     return "\u043F\u0440\u0435\u0434\u043C\u0435\u0442\u043E\u0432 ".concat(tot, ", \u043F\u0435\u0440\u0435\u0441\u0435\u0447\u0435\u043D\u0438\u0439 ").concat(out2.length, ": ").concat(out2.slice(0, 12).join(", "));
   }
   function skyDome() {
-    const m = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: null }, k: { value: 1 }, f: { value: new Color() }, out2: { value: 0 } }, vertexShader: "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec3 p;uniform sampler2D t;uniform float k;uniform vec3 f;uniform float out2;void main(){vec3 d=normalize(p);vec2 u=vec2(atan(d.z,d.x)*.15915494+.5,.5-asin(clamp(d.y,-1.,1.))*.31830989);vec3 c=pow(texture2D(t,u).rgb,vec3(1.));c=c*4.*k;c=mix(f,c,smoothstep(-.02,.42,d.y)*.92);if(out2>.5){c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);c=pow(c,vec3(1./2.2));}gl_FragColor=vec4(c,1.);}" });
+    const m = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { t: { value: null }, k: { value: 1 }, f: { value: new Color() }, out2: { value: 0 } }, vertexShader: "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec3 p;uniform sampler2D t;uniform float k;uniform vec3 f;uniform float out2;void main(){vec3 d=normalize(p);vec2 u=vec2(atan(d.z,d.x)*.15915494+.5,.5-asin(clamp(d.y,-1.,1.))*.31830989);vec3 c=pow(texture2D(t,u).rgb,vec3(1.));c=c*4.*k;c=mix(f*.4,c,smoothstep(-.34,-.1,d.y));if(out2>.5){c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);c=pow(c,vec3(1./2.2));}else c=c/(1.+max(c.r,max(c.g,c.b)));gl_FragColor=vec4(c,1.);}" });
     const o2 = new Mesh(new SphereGeometry(420, 40, 24), m);
     o2.renderOrder = -9;
     o2.frustumCulled = false;
@@ -26057,7 +26130,13 @@
       this.q = new Mesh(new PlaneGeometry(2, 2));
       this.q.frustumCulled = false;
       this.cam = new Camera();
-      this.f = new ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: { KUWA: 1 }, uniforms: { t: { value: null }, d: { value: null }, p: { value: new Vector2() }, vig: { value: 0 }, red: { value: 0 }, ex: { value: 1 }, asp: { value: 1 }, nf: { value: new Vector2(0.06, 900) }, tint: { value: new Color(1, 1, 1) } }, vertexShader: V2, fragmentShader: "varying vec2 v;uniform sampler2D t,d;uniform vec2 p,nf;uniform float vig,red,ex,asp;uniform vec3 tint;\n      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\n      float ld(vec2 u){float z=texture2D(d,u).x*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x));}\n      void sec(vec2 a,vec2 b,inout vec3 bc,inout float bv){vec3 m=vec3(0.),s=vec3(0.);for(int i=0;i<3;i++)for(int j=0;j<3;j++){vec3 c=min(texture2D(t,v+(a*float(i)+b*float(j))*1.25).rgb,vec3(6.));m+=c;s+=c*c;}m/=9.;s=abs(s/9.-m*m);float q=(s.r+s.g+s.b)/(dot(m,m)+.02);float w=1./(1e-3+q*q*60.);bc+=m*w;bv+=w;}\n      void main(){vec3 c;float z=ld(v);\n      #ifdef KUWA\n      vec3 bc=vec3(0.);float bv=0.;vec2 x=vec2(p.x,0.),y=vec2(0.,p.y);sec(x,y,bc,bv);sec(-x,y,bc,bv);sec(x,-y,bc,bv);sec(-x,-y,bc,bv);c=mix(texture2D(t,v).rgb,bc/bv,.85);\n      #else\n      c=texture2D(t,v).rgb;\n      #endif\n      float w=1.15;float l=ld(v-vec2(p.x*w,0.)),r=ld(v+vec2(p.x*w,0.)),u=ld(v+vec2(0.,p.y*w)),b=ld(v-vec2(0.,p.y*w));float e=max(max(l+r-2.*z,u+b-2.*z),0.)/z;float ln=smoothstep(.035,.13,e)*(1.-smoothstep(18.,60.,z))*.72;\n      c*=ex*tint;c=aces(c);c=mix(c,vec3(.085,.06,.045),ln);float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,.94);c=mix(c,c*c*(3.-2.*c),.22);vec2 dd=(v-.5)*vec2(min(asp,1.6),1.);float r2=dot(dd,dd);c*=1.-smoothstep(.15,.85,r2)*min(.5,.2+vig);c=mix(c,vec3(.34,.02,.015)*(g+.35),red*smoothstep(.04,.42,r2));gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}" });
+      const ho = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false };
+      this.g1 = new WebGLRenderTarget(4, 4, ho);
+      this.g2 = new WebGLRenderTarget(4, 4, ho);
+      const mk = (u, f) => new ShaderMaterial({ uniforms: u, vertexShader: V2, fragmentShader: f, depthTest: false, depthWrite: false, toneMapped: false });
+      this.br = mk({ t: { value: null }, p: { value: new Vector2() } }, "varying vec2 v;uniform sampler2D t;uniform vec2 p;void main(){vec3 s=vec3(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec3 c=texture2D(t,v+vec2(float(i),float(j))*p*2.).rgb;float m=max(c.r,max(c.g,c.b));c=c/max(1.-m,.05);s+=min(c,vec3(9.))*smoothstep(.9,2.6,max(c.r,max(c.g,c.b)));}gl_FragColor=vec4(s/9.,1.);}");
+      this.bl = mk({ t: { value: null }, d: { value: new Vector2() } }, "varying vec2 v;uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb*.16;for(int i=1;i<7;i++){float w=.125-.0165*float(i);c+=(texture2D(t,v+d*float(i)*1.6).rgb+texture2D(t,v-d*float(i)*1.6).rgb)*w;}gl_FragColor=vec4(c,1.);}");
+      this.f = new ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: { KUWA: 1 }, uniforms: { t: { value: null }, d: { value: null }, p: { value: new Vector2() }, vig: { value: 0 }, red: { value: 0 }, ex: { value: 1 }, asp: { value: 1 }, nf: { value: new Vector2(0.06, 900) }, b: { value: null }, glow: { value: 0.5 }, tint: { value: new Color(1, 1, 1) } }, vertexShader: V2, fragmentShader: "varying vec2 v;uniform sampler2D t,d,b;uniform float glow;uniform vec2 p,nf;uniform float vig,red,ex,asp;uniform vec3 tint;\n      vec3 un(vec3 c){float m=max(c.r,max(c.g,c.b));return c/max(1.-m,.03);}\n      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\n      float ld(vec2 u){float z=texture2D(d,u).x*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x));}\n      void sec(vec2 a,vec2 b,inout vec3 bc,inout float bv){vec3 m=vec3(0.),s=vec3(0.);for(int i=0;i<3;i++)for(int j=0;j<3;j++){vec3 c=texture2D(t,v+(a*float(i)+b*float(j))*1.25).rgb;m+=c;s+=c*c;}m/=9.;s=abs(s/9.-m*m);float q=(s.r+s.g+s.b)/(dot(m,m)+.02);float w=1./(1e-3+q*q*60.);bc+=m*w;bv+=w;}\n      void main(){vec3 c;float z=ld(v);\n      #ifdef KUWA\n      vec3 bc=vec3(0.);float bv=0.;vec2 x=vec2(p.x,0.),y=vec2(0.,p.y);sec(x,y,bc,bv);sec(-x,y,bc,bv);sec(x,-y,bc,bv);sec(-x,-y,bc,bv);c=mix(texture2D(t,v).rgb,bc/bv,.85);\n      #else\n      c=texture2D(t,v).rgb;\n      #endif\n      float w=1.15;float l=ld(v-vec2(p.x*w,0.)),r=ld(v+vec2(p.x*w,0.)),u=ld(v+vec2(0.,p.y*w)),bb=ld(v-vec2(0.,p.y*w));float e=max(max(l+r-2.*z,u+bb-2.*z),0.)/z;float ln=smoothstep(.05,.2,e)*(1.-smoothstep(9.,30.,z))*.6;\n      c=un(c);c+=texture2D(b,v).rgb*glow;c*=ex*tint;float l0=max(dot(c,vec3(.25,.6,.15)),1e-4);vec3 c1=aces(c),c2=c*(aces(vec3(l0)).r/l0);c=mix(c1,min(c2,vec3(1.)),.55);c=mix(c,vec3(.085,.06,.045),ln);float g=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(g),c,1.12),0.);c=mix(c,c*c*(3.-2.*c),.42);c=mix(c*vec3(.97,1.,1.05),c*vec3(1.03,1.,.95),smoothstep(.1,.7,g));vec2 dd=(v-.5)*vec2(min(asp,1.6),1.);float r2=dot(dd,dd);c*=1.-smoothstep(.15,.85,r2)*min(.5,.2+vig);c=mix(c,vec3(.34,.02,.015)*(g+.35),red*smoothstep(.04,.42,r2));gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}" });
     }
     plain() {
       delete this.f.defines.KUWA;
@@ -26067,6 +26146,10 @@
     size(w, h) {
       const d = this.r.getPixelRatio(), W2 = Math.round(w * d), H2 = Math.round(h * d);
       this.a.setSize(W2, H2);
+      const w4 = Math.max(4, W2 >> 2), h4 = Math.max(4, H2 >> 2);
+      this.g1.setSize(w4, h4);
+      this.g2.setSize(w4, h4);
+      this.br.uniforms.p.value.set(1 / W2, 1 / H2);
       this.f.uniforms.asp.value = w / h;
       this.f.uniforms.p.value.set(1 / W2, 1 / H2).multiplyScalar(Math.max(1, H2 / 900));
     }
@@ -26074,6 +26157,22 @@
       const r = this.r, u = this.f.uniforms;
       r.setRenderTarget(this.a);
       r.render(s, c);
+      const ps = (m, t) => {
+        this.q.material = m;
+        r.setRenderTarget(t);
+        r.render(this.q, this.cam);
+      };
+      this.br.uniforms.t.value = this.a.texture;
+      ps(this.br, this.g1);
+      for (const k of [1, 2.4]) {
+        this.bl.uniforms.t.value = this.g1.texture;
+        this.bl.uniforms.d.value.set(k / this.g1.width, 0);
+        ps(this.bl, this.g2);
+        this.bl.uniforms.t.value = this.g2.texture;
+        this.bl.uniforms.d.value.set(0, k / this.g1.height);
+        ps(this.bl, this.g1);
+      }
+      u.b.value = this.g1.texture;
       u.t.value = this.a.texture;
       u.d.value = this.a.depthTexture;
       u.nf.value.set(c.near, c.far);
@@ -26129,20 +26228,21 @@
   var NC = { sugar: 6, bread: 5, berry: 3, snail: 3, beetle: 4, acorn: 2, cone: 2 };
   for (const k in NODES) NODES[k].n0 = NC[k];
   var MOBS = {
-    ant: { n: "\u041C\u0443\u0440\u0430\u0432\u0435\u0439", gen: "\u043C\u0443\u0440\u0430\u0432\u0435\u0439", whom: "\u043C\u0443\u0440\u0430\u0432\u044C\u044F", free: 1, hp: 175, w: 1.6, walk: 6, run: 14.5, acc: 80, turn: 12, dmg: 9, reach: 2.3, arc: 0.95, wind: 0.07, cd: 0.36, cdS: 7, cdD: 1, atk: "\u0423\u043A\u0443\u0441", spec: "\u041A\u0438\u0441\u043B\u043E\u0442\u0430", sd: "\u0421\u0442\u0440\u0443\u044F \u0432\u043F\u0435\u0440\u0451\u0434: \u0432\u0440\u0430\u0433 \u0437\u0430\u043C\u0435\u0434\u043B\u0435\u043D, \u0430 \u0443\u0440\u043E\u043D \u043F\u043E \u043D\u0435\u043C\u0443 \u0432\u044B\u0448\u0435 \u043D\u0430 \u0442\u0440\u0435\u0442\u044C.", q: "\u041C\u0435\u043B\u043A\u0438\u0439 \u0438 \u0441\u0430\u043C\u044B\u0439 \u0431\u044B\u0441\u0442\u0440\u044B\u0439. \u041A\u0443\u0441\u0430\u0435\u0442 \u0447\u0430\u0441\u0442\u043E, \u0437\u0430\u0431\u0435\u0433\u0430\u0435\u0442 \u0437\u0430 \u0441\u043F\u0438\u043D\u0443.", bars: [45, 100, 40] },
-    mantis: { n: "\u0411\u043E\u0433\u043E\u043C\u043E\u043B", gen: "\u0431\u043E\u0433\u043E\u043C\u043E\u043B", whom: "\u0431\u043E\u0433\u043E\u043C\u043E\u043B\u0430", stars: 250, hp: 180, w: 5, walk: 4.6, run: 11.2, acc: 42, turn: 7.5, dmg: 17, reach: 4.6, arc: 0.34, wind: 0.13, cd: 0.78, cdS: 6, cdD: 1.2, atk: "\u0421\u0435\u0440\u043F\u044B", spec: "\u041F\u0440\u044B\u0436\u043E\u043A", sd: "\u041F\u0440\u044B\u0433\u0430\u0435\u0442 \u043D\u0430 \u0432\u0440\u0430\u0433\u0430 \u0438\u0437\u0434\u0430\u043B\u0435\u043A\u0430 \u0438 \u0431\u044C\u0451\u0442 \u043F\u0440\u0438 \u043F\u0440\u0438\u0437\u0435\u043C\u043B\u0435\u043D\u0438\u0438.", q: "\u0421\u0430\u043C\u044B\u0435 \u0434\u043B\u0438\u043D\u043D\u044B\u0435 \u0440\u0443\u043A\u0438. \u0411\u0435\u0439 \u0441 \u0440\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u0438 \u043E\u0442\u0445\u043E\u0434\u0438.", bars: [55, 65, 80] },
-    scorpion: { n: "\u0421\u043A\u043E\u0440\u043F\u0438\u043E\u043D", gen: "\u0441\u043A\u043E\u0440\u043F\u0438\u043E\u043D", whom: "\u0441\u043A\u043E\u0440\u043F\u0438\u043E\u043D\u0430", stars: 250, hp: 210, w: 9, walk: 4.4, run: 9.6, acc: 34, turn: 5, dmg: 17, reach: 3.5, arc: 1.05, wind: 0.18, cd: 0.95, cdS: 6.5, cdD: 1.5, atk: "\u041A\u043B\u0435\u0448\u043D\u0438", spec: "\u0416\u0430\u043B\u043E", sd: "\u0411\u044C\u0451\u0442 \u0447\u0435\u0440\u0435\u0437 \u0433\u043E\u043B\u043E\u0432\u0443 \u0434\u0430\u043B\u0435\u043A\u043E \u0432\u043F\u0435\u0440\u0451\u0434, \u044F\u0434 \u0434\u043E\u0431\u0438\u0432\u0430\u0435\u0442.", q: "\u0421\u0430\u043C\u044B\u0439 \u043A\u0440\u0435\u043F\u043A\u0438\u0439, \u0431\u044C\u0451\u0442 \u0431\u043E\u043B\u044C\u043D\u043E, \u043F\u043E\u0432\u043E\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E.", bars: [100, 40, 90] },
-    spider: { n: "\u041F\u0430\u0443\u043A", gen: "\u043F\u0430\u0443\u043A", whom: "\u043F\u0430\u0443\u043A\u0430", stars: 350, hp: 195, w: 8, walk: 5, run: 11.8, acc: 48, turn: 7, dmg: 16, reach: 3.6, arc: 0.85, wind: 0.13, cd: 0.74, cdS: 7, cdD: 1.2, atk: "\u041A\u043B\u044B\u043A\u0438", spec: "\u041F\u0430\u0443\u0442\u0438\u043D\u0430", sd: "\u041F\u043B\u0435\u0432\u043E\u043A \u0441\u0435\u0442\u044C\u044E: \u0432\u0440\u0430\u0433 \u043F\u0440\u0438\u043B\u0438\u043F\u0430\u0435\u0442 \u043F\u043E\u0447\u0442\u0438 \u043D\u0430 \u0434\u0432\u0435 \u0441\u0435\u043A\u0443\u043D\u0434\u044B.", q: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0439\u043C\u0430\u0439 \u0441\u0435\u0442\u044C\u044E, \u043F\u043E\u0442\u043E\u043C \u0431\u0435\u0439. \u0423\u043A\u0443\u0441\u044B \u0441 \u044F\u0434\u043E\u043C.", bars: [75, 70, 70] }
+    ant: { n: "\u041C\u0443\u0440\u0430\u0432\u0435\u0439", gen: "\u043C\u0443\u0440\u0430\u0432\u0435\u0439", whom: "\u043C\u0443\u0440\u0430\u0432\u044C\u044F", free: 1, hp: 175, w: 1.6, walk: 6, run: 14.5, acc: 80, turn: 12, dmg: 9, reach: 2.3, arc: 0.95, wind: 0.07, cd: 0.36, cdS: 7, cdD: 1, cdH: 4.5, cdE: 13, atk: "\u0423\u043A\u0443\u0441", hvy: "\u0420\u0432\u0430\u043D\u0443\u0442\u044C", s2: "\u042F\u0440\u043E\u0441\u0442\u044C", s2d: "5 \u0441\u0435\u043A\u0443\u043D\u0434 \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u0431\u0435\u0433\u0430\u0435\u0442 \u0438 \u043A\u0443\u0441\u0430\u0435\u0442.", spec: "\u041A\u0438\u0441\u043B\u043E\u0442\u0430", sd: "\u0421\u0442\u0440\u0443\u044F \u0432\u043F\u0435\u0440\u0451\u0434: \u0432\u0440\u0430\u0433 \u0437\u0430\u043C\u0435\u0434\u043B\u0435\u043D, \u0430 \u0443\u0440\u043E\u043D \u043F\u043E \u043D\u0435\u043C\u0443 \u0432\u044B\u0448\u0435 \u043D\u0430 \u0442\u0440\u0435\u0442\u044C.", q: "\u041C\u0435\u043B\u043A\u0438\u0439 \u0438 \u0441\u0430\u043C\u044B\u0439 \u0431\u044B\u0441\u0442\u0440\u044B\u0439. \u041A\u0443\u0441\u0430\u0435\u0442 \u0447\u0430\u0441\u0442\u043E, \u0437\u0430\u0431\u0435\u0433\u0430\u0435\u0442 \u0437\u0430 \u0441\u043F\u0438\u043D\u0443.", bars: [45, 100, 40] },
+    mantis: { n: "\u0411\u043E\u0433\u043E\u043C\u043E\u043B", gen: "\u0431\u043E\u0433\u043E\u043C\u043E\u043B", whom: "\u0431\u043E\u0433\u043E\u043C\u043E\u043B\u0430", stars: 250, hp: 180, w: 5, walk: 4.6, run: 11.2, acc: 42, turn: 7.5, dmg: 17, reach: 4.6, arc: 0.34, wind: 0.13, cd: 0.78, cdS: 6, cdD: 1.2, cdH: 5, cdE: 14, atk: "\u0421\u0435\u0440\u043F\u044B", hvy: "\u0420\u0432\u0430\u043D\u0443\u0442\u044C", s2: "\u0417\u0430\u0441\u0430\u0434\u0430", s2d: "\u041F\u043E\u0447\u0442\u0438 \u043D\u0435\u0432\u0438\u0434\u0438\u043C 4 \u0441\u0435\u043A\u0443\u043D\u0434\u044B, \u043F\u0435\u0440\u0432\u044B\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E\u0447\u0442\u0438 \u0432\u0434\u0432\u043E\u0435 \u0441\u0438\u043B\u044C\u043D\u0435\u0435.", spec: "\u041F\u0440\u044B\u0436\u043E\u043A", sd: "\u041F\u0440\u044B\u0433\u0430\u0435\u0442 \u043D\u0430 \u0432\u0440\u0430\u0433\u0430 \u0438\u0437\u0434\u0430\u043B\u0435\u043A\u0430 \u0438 \u0431\u044C\u0451\u0442 \u043F\u0440\u0438 \u043F\u0440\u0438\u0437\u0435\u043C\u043B\u0435\u043D\u0438\u0438.", q: "\u0421\u0430\u043C\u044B\u0435 \u0434\u043B\u0438\u043D\u043D\u044B\u0435 \u0440\u0443\u043A\u0438. \u0411\u0435\u0439 \u0441 \u0440\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u0438 \u043E\u0442\u0445\u043E\u0434\u0438.", bars: [55, 65, 80] },
+    scorpion: { n: "\u0421\u043A\u043E\u0440\u043F\u0438\u043E\u043D", gen: "\u0441\u043A\u043E\u0440\u043F\u0438\u043E\u043D", whom: "\u0441\u043A\u043E\u0440\u043F\u0438\u043E\u043D\u0430", stars: 250, hp: 210, w: 9, walk: 4.4, run: 9.6, acc: 34, turn: 5, dmg: 17, reach: 3.5, arc: 1.05, wind: 0.18, cd: 0.95, cdS: 6.5, cdD: 1.5, cdH: 5, cdE: 11, atk: "\u041A\u043B\u0435\u0448\u043D\u0438", hvy: "\u0420\u0432\u0430\u043D\u0443\u0442\u044C", s2: "\u041F\u0430\u043D\u0446\u0438\u0440\u044C", s2d: "\u0417\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u0441\u043F\u0435\u0440\u0435\u0434\u0438 \u043D\u0435 \u043F\u0440\u043E\u0431\u0438\u0442\u044C, \u0443\u0434\u0430\u0440\u0438\u0432\u0448\u0438\u0439 \u043E\u0433\u043B\u0443\u0448\u0451\u043D.", spec: "\u0416\u0430\u043B\u043E", sd: "\u0411\u044C\u0451\u0442 \u0447\u0435\u0440\u0435\u0437 \u0433\u043E\u043B\u043E\u0432\u0443 \u0434\u0430\u043B\u0435\u043A\u043E \u0432\u043F\u0435\u0440\u0451\u0434, \u044F\u0434 \u0434\u043E\u0431\u0438\u0432\u0430\u0435\u0442.", q: "\u0421\u0430\u043C\u044B\u0439 \u043A\u0440\u0435\u043F\u043A\u0438\u0439, \u0431\u044C\u0451\u0442 \u0431\u043E\u043B\u044C\u043D\u043E, \u043F\u043E\u0432\u043E\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E.", bars: [100, 40, 90] },
+    spider: { n: "\u041F\u0430\u0443\u043A", gen: "\u043F\u0430\u0443\u043A", whom: "\u043F\u0430\u0443\u043A\u0430", stars: 350, hp: 195, w: 8, walk: 5, run: 11.8, acc: 48, turn: 7, dmg: 16, reach: 3.6, arc: 0.85, wind: 0.13, cd: 0.74, cdS: 7, cdD: 1.2, cdH: 5, cdE: 10, atk: "\u041A\u043B\u044B\u043A\u0438", hvy: "\u0420\u0432\u0430\u043D\u0443\u0442\u044C", s2: "\u041B\u043E\u0432\u0443\u0448\u043A\u0430", s2d: "\u0421\u0435\u0442\u044C \u043D\u0430 \u0437\u0435\u043C\u043B\u0435: \u043A\u0442\u043E \u043D\u0430\u0441\u0442\u0443\u043F\u0438\u0442, \u043F\u0440\u0438\u043B\u0438\u043F\u043D\u0435\u0442.", spec: "\u041F\u0430\u0443\u0442\u0438\u043D\u0430", sd: "\u0421\u0442\u0440\u0435\u043B\u044F\u0435\u0442 \u043D\u0438\u0442\u044C\u044E, \u043F\u0440\u0438\u0442\u044F\u0433\u0438\u0432\u0430\u0435\u0442 \u0432\u0440\u0430\u0433\u0430 \u043A \u0441\u0435\u0431\u0435 \u0438 \u0437\u0430\u043C\u0430\u0442\u044B\u0432\u0430\u0435\u0442.", q: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0439\u043C\u0430\u0439 \u0441\u0435\u0442\u044C\u044E, \u043F\u043E\u0442\u043E\u043C \u0431\u0435\u0439. \u0423\u043A\u0443\u0441\u044B \u0441 \u044F\u0434\u043E\u043C.", bars: [75, 70, 70] }
   };
   var KEY = "zhvaly1";
-  var fresh = () => ({ sugar: 150, stash: { crumb: 2, sugar: 1, resin: 2 }, eq: { weapon: "", armor: "", bag: "" }, mob: "ant", trial: { mantis: 2, scorpion: 2, spider: 2 }, extra: 0, own: {}, clicks: {}, map: "glade", mode: "arena", v: 5, wins: 0, name: "", runs: 0, outs: 0, kills: 0 });
+  var fresh = () => ({ sugar: 150, stash: { crumb: 2, sugar: 1, resin: 2 }, eq: { weapon: "", armor: "", bag: "" }, mob: "ant", trial: { mantis: 2, scorpion: 2, spider: 2 }, extra: 0, own: {}, clicks: {}, map: "glade", mode: "arena", cam: 1, v: 6, wins: 0, name: "", runs: 0, outs: 0, kills: 0 });
   var S = fresh();
   try {
     const j = JSON.parse(localStorage.getItem(KEY));
     if (j) {
       S = Object.assign(S, j);
-      if (j.v !== 5) {
-        S.v = 5;
+      if (j.v !== 6) {
+        S.v = 6;
+        S.cam = 1;
         S.runs = 0;
         S.seen = {};
         S.map = "glade";
@@ -26410,9 +26510,9 @@
       for (let y = 0; y < R3; y++) for (let i = 0; i < R3; i++) {
         const a = ((R3 - 1 - y) * R3 + i) * 4, b = (y * R3 + i) * 4;
         for (let k = 0; k < 3; k++) {
-          let v = buf[a + k] / 255;
+          let v = buf[a + k] / 255 / Math.max(0.12, 1 - Math.max(buf[a], buf[a + 1], buf[a + 2]) / 255);
           v = v <= 31308e-7 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
-          im.data[b + k] = v * 255;
+          im.data[b + k] = Math.min(255, v * 255);
         }
         im.data[b + 3] = buf[a + 3];
       }
@@ -26860,11 +26960,15 @@
   } };
   var TUNE = { back: 1.7, third: 1.4 };
   var HULL = { ant: [[0.45, 0.32], [-0.65, 0.36]], mantis: [[1.2, 0.4], [-1.3, 0.5]], scorpion: [[1.5, 0.8], [0, 0.85], [-1.1, 0.7]], spider: [[1, 1], [-1.3, 1.15]] };
+  var b2 = new Color();
+  var HIDEC = new Color(0.35, 0.6, 0.25);
+  var RAGEC = new Color(2.4, 0.5, 0.3);
   var HOTL = new Color(2.2, 0.5, 0.1);
   var RED = new Color(0.75, 0.07, 0.03);
   var ME = new Color(0.1, 1.3, 0.35);
   var ACID = new Color(0.25, 1.3, 0.12);
   var WATER = new Color(0.75, 1.1, 1.25);
+  var EYE = { ant: [0.66, -0.12, 0.16], mantis: [2.15, 0.25, 0.3], scorpion: [1.15, -0.1, 0.16], spider: [1.45, 1.75, 0.2] };
   var Z0 = V3();
   var mode_ = (g) => g.mode === "arena";
   var NAMES = ["kisa_01", "\u0412\u0430\u043D\u044F", "Dark_Zhuk", "mamkin_hishnik", "Sanya228", "\u041E\u043B\u0435\u0436\u0430", "lapka", "Krab", "\u041A\u0443\u0441\u0430\u043A\u0430", "\u0416\u0443\u0436\u0430", "\u041F\u0440\u043E\u043A\u043E\u043F", "\u0425\u0440\u0443\u043C", "\u0429\u0451\u043B\u043A", "\u0422\u0430\u0440\u0430\u0441", "\u0413\u0432\u043E\u0437\u0434\u044C", "\u041C\u043E\u0442\u044B\u043B\u044C", "\u041A\u043B\u0435\u0449", "\u0421\u0432\u0435\u0440\u0447\u043E\u043A", "\u0411\u0430\u0440\u043E\u043D", "\u0425\u0438\u0442\u0438\u043D", "\u041B\u0430\u043F\u043E\u0442\u044C", "\u0423\u0441", "\u0420\u044B\u0436\u0438\u0439"];
@@ -26883,7 +26987,7 @@
       this.sky = skyDome();
       scene.add(this.sky);
       this.sun = new DirectionalLight(16777215, 3);
-      scene.add(this.sun, this.sun.target, new HemisphereLight(13952767, 9073488, 0.6));
+      scene.add(this.sun, this.sun.target, new HemisphereLight(12376319, 6969908, 0.35));
       this.sun.castShadow = !old;
       const s = this.sun.shadow, big = innerWidth > 900;
       s.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024);
@@ -26963,7 +27067,7 @@
         }
         wx.stroke();
       }
-      this.webM = im(16, new MeshBasicMaterial({ color: 16054271, map: new CanvasTexture(wc), transparent: true, opacity: 0.85, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -4 }), new PlaneGeometry(2, 2));
+      this.webM = im(16, new MeshBasicMaterial({ color: 16054271, map: new CanvasTexture(wc), transparent: true, opacity: 1, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -4 }), new PlaneGeometry(2, 2));
       this.webM.renderOrder = 2;
       this.webs = [];
       this.nodes = [];
@@ -26995,7 +27099,11 @@
       this.wall.visible = false;
       this.wall.renderOrder = 6;
       scene.add(this.wall);
-      this.shotM = im(12, new MeshStandardMaterial({ color: 15921382, roughness: 0.9 }), new IcosahedronGeometry(0.42, 1));
+      const wm = new MeshStandardMaterial({ color: 16184814, roughness: 0.6, emissive: 6711920, side: 2 });
+      this.wrapM = im(90, wm, new TorusGeometry(1, 0.035, 5, 26));
+      this.threadM = im(120, wm, new CylinderGeometry(1, 1, 1, 5));
+      this.wrapM.castShadow = true;
+      this.shotM = im(12, new MeshStandardMaterial({ color: 15921382, roughness: 0.9 }), new IcosahedronGeometry(0.2, 1));
     }
     setMap(name, scan) {
       if (this.mapN === name && name !== "scan") return;
@@ -27016,6 +27124,7 @@
       u.f.value.set(B.fog);
       this.sun.color.set(B.sun);
       this.sun.intensity = B.sunI;
+      U.fogC.value.set(B.fogC).multiplyScalar(1.05);
       U.sunC.value.set(B.sun).multiplyScalar(B.sunI * 0.32);
       this.envK = B.ei;
       this.mats = this.mats || null;
@@ -27024,7 +27133,7 @@
     }
     // ---- существа
     agent(kind, team, o2 = {}) {
-      const m = MOBS[kind], size2 = o2.size || 1, hp = o2.hp || m.hp, a = { kind, team, m, hp, max: hp, w: m.w * (o2.mini ? 0.7 : 1), size: size2, sta: 100, pos: V3(), up: V3(0, 1, 0), fwd: V3(0, 0, 1), vel: V3(), near: [], inv: 0, body: makeBody(kind), h: RIG[kind].h * size2, speedNow: 0, cd: 0.3, cdS: 1 + R2() * 3, cdG: 0, cdD: 0, slow: 0, venom: 0, bleed: 0, stun: 0, focus: 0, bag: [], heldBy: [], lat: [], in: { dir: V3() }, think: R2() * 0.3, name: NAMES[R2() * NAMES.length | 0], side: R2() < 0.5 ? -1 : 1, aggr: 0.5 + R2() * 0.5, gear: {}, cut: {}, ...o2 };
+      const m = MOBS[kind], size2 = o2.size || 1, hp = o2.hp || m.hp, a = { kind, team, m, hp, max: hp, w: m.w * (o2.mini ? 0.7 : 1), size: size2, sta: 100, pos: V3(), up: V3(0, 1, 0), fwd: V3(0, 0, 1), vel: V3(), near: [], inv: 0, body: makeBody(kind), h: RIG[kind].h * size2, speedNow: 0, cd: 0.3, cdS: 1 + R2() * 3, cdE: 2 + R2() * 4, cdH: 1 + R2() * 3, cdD: 0, slow: 0, venom: 0, bleed: 0, stun: 0, focus: 0, bag: [], heldBy: [], lat: [], in: { dir: V3() }, think: R2() * 0.3, name: NAMES[R2() * NAMES.length | 0], side: R2() < 0.5 ? -1 : 1, aggr: 0.5 + R2() * 0.5, gear: {}, cut: {}, ...o2 };
       a.hp = a.max = hp;
       const v = 0.85 + R2() * 0.3;
       a.tint = new Color(v, v, v);
@@ -27055,7 +27164,7 @@
     }
     start(kind, gear, heals, mode2 = "arena") {
       this.clear();
-      Object.assign(this, { mode: mode2, on: true, over: null, time: mode2 === "arena" ? 170 : 360, t0: 0, ts: 1, slowT: 0, shake: 0, kills: 0, rips: 0, exitT: 0, deadT: 0, fear: 0, hbT: 0, amb: 0, tn: 1, place_: 0, fullT: 1e9 });
+      Object.assign(this, { mode: mode2, on: true, over: null, time: mode2 === "arena" ? 170 : 360, t0: 0, fin: null, fk: 0, ts: 1, slowT: 0, shake: 0, kills: 0, rips: 0, exitT: 0, deadT: 0, fear: 0, hbT: 0, amb: 0, tn: 1, place_: 0, fullT: 1e9 });
       regrow();
       trampClear();
       this.ring = mode2 === "arena" ? { r: 46 } : null;
@@ -27069,7 +27178,7 @@
         px2 = n0.x * 0.9;
         pz = n0.z * 0.9;
       }
-      const f = this.free(px2, pz, kind), P = this.P = this.spawn(kind, 0, f[0], f[1], { player: true, name: "\u0422\u044B", gear, heals, wep: gear.weapon, cdS: 0 });
+      const f = this.free(px2, pz, kind), P = this.P = this.spawn(kind, 0, f[0], f[1], { player: true, name: "\u0422\u044B", gear, heals: max3(heals, mode2 === "arena" ? 1 : 0), wep: gear.weapon, cdS: 0, cdE: 0, cdH: 0 });
       P.fwd.set(-P.pos.x, 0, -P.pos.z).normalize();
       this.cf.copy(P.fwd);
       this.cup.set(0, 1, 0);
@@ -27218,7 +27327,7 @@
       for (const c of this.chips) c.l = 0;
       for (const s of this.slashes) s.visible = false;
       clearTimeout(this.endT);
-      Object.assign(this, { loot: [], nodes: [], webs: [], shots: [], ag: [], debris: [], decals: [], bi: 0 });
+      Object.assign(this, { loot: [], nodes: [], webs: [], shots: [], fin: null, ag: [], debris: [], decals: [], bi: 0 });
       this.blots.count = 0;
       for (const d of this.drops) d.l = 0;
     }
@@ -27289,11 +27398,12 @@
       return { ant: 0.55, mantis: 1, scorpion: 1.25, spider: 2 }[a.kind] * a.size;
     }
     foeOf(a, b) {
-      return a !== b && a.team !== b.team && !b.dead && !b.gone;
+      return a !== b && !b.fin && a.team !== b.team && !b.dead && !b.gone;
     }
     // ---- чувства: движение выдаёт, трава прячет
     seen(by, b) {
       const d = by.pos.distanceTo(b.pos), c = cover(b.pos), mv = cl2(b.speedNow / 12);
+      if (b.hide > 0) return d < 3.6;
       if (by.kind === "scorpion" && b.speedNow > 1.5 && d < 14 + b.speedNow * sqrt2(b.w) * 0.9) return true;
       let r = { ant: 30, mantis: 42, scorpion: 22, spider: 38 }[by.kind];
       r *= mixn2(0.72, 1, mv);
@@ -27487,8 +27597,9 @@
       this.pitch = cl2(this.pitch - dy, -0.95, 0.55);
     }
     attack(a) {
-      if (a.cd > 0 || a.stun > 0 || this.arms(a) <= 0 || a.dead) return;
+      if (a.cd > 0 || a.stun > 0 || this.arms(a) <= 0 || a.dead || a.weak > 0 || a.tear) return;
       const m = a.m;
+      if (this.tryFin(a)) return;
       a.cd = m.cd;
       a.loud = 0.7;
       a.wind = m.wind;
@@ -27520,7 +27631,6 @@
         const d = t1.length() - this.bodyR(b) * 0.8;
         if (d > re || abs3(b.pos.y - a.pos.y) > 4.5 || d > 0.4 && a.fwd.angleTo(t1) > arc) continue;
         if (b.inv > 0) {
-          if (b.player || a.player) this.hud.num(b.pos, "\u0443\u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F", "a");
           continue;
         }
         n2++;
@@ -27532,6 +27642,257 @@
         const q3 = this.nodeAt(a, re * 0.55 + 0.4);
         if (q3) this.gnaw(a, q3, m.dmg * (a.kind === "ant" ? 1.5 : 0.8));
         a.combo = 0;
+      }
+    }
+    // ---- добивание: сцена сбоку, оба жмут кнопку, кто быстрее
+    tryFin(a) {
+      if (this.fin || !this.live) return false;
+      for (const b of this.ag) if (this.foeOf(a, b) && b.weak > 0 && (a.player || b.player)) {
+        t1.subVectors(b.pos, a.pos).setY(0);
+        if (t1.length() - this.bodyR(b) * 0.8 < a.m.reach + 1.6 && a.fwd.angleTo(t1) < 1.5) {
+          this.startFin(a, b);
+          return true;
+        }
+      }
+      return false;
+    }
+    startFin(a, b) {
+      if (this.fin || a.fin || b.fin) return;
+      for (const x of [a, b]) {
+        if (x.tear) this.endTear(x);
+        if (x.heldBy[0]) this.endTear(x.heldBy[0].a);
+        x.vel.set(0, 0, 0);
+        x.wind = x.windS = 0;
+        x.webT = 0;
+        x.act2 = 0;
+      }
+      const p = this.nearPart(b, a, "arm") || this.nearPart(b, a, "leg") || { id: "head" };
+      this.fin = { a, b, t: 0, q: 0.52, T: 3.4, ph: 0, id: p.id, ra: 4.3 + R2() * 1.3, rb: 4.1 + R2() * 1.2, y: a.pos.y, side: 0 };
+      a.fin = b.fin = this.fin;
+      a.weak = 0;
+      b.heldBy = [{ id: p.id, to: V3(), s: 0.2, a }];
+      this.hud.fin(this.fin, b.player);
+      sfx.grab();
+      sfx.scare && b.player && sfx.scare();
+      this.shake = 0.7;
+      this.slow(0.15, 0.3);
+    }
+    mash() {
+      const f = this.fin;
+      if (!f || f.ph) return;
+      f.q += (f.a.player ? 1 : -1) * 0.046;
+      f.tap = 1;
+      this.shake = max3(this.shake, 0.22);
+      sfx.creak(f.q);
+    }
+    finStep(dt) {
+      const f = this.fin, a = f.a, b = f.b;
+      f.t += dt;
+      if (f.ph) {
+        if ((f.e -= dt) <= 0) {
+          a.fin = b.fin = null;
+          this.fin = null;
+          this.hud.fin(null);
+        }
+        return;
+      }
+      if (!a.player) f.q += f.ra * 0.046 * dt;
+      if (!b.player) f.q -= f.rb * 0.046 * dt;
+      f.q += 0.02 * dt;
+      f.tap = max3(0, (f.tap || 0) - dt * 7);
+      const L = this.bodyR(a) + this.bodyR(b) * 0.75 + (a.kind === "mantis" ? 0.9 : a.kind === "scorpion" ? 1.1 : 0.35), sh = sin5(f.t * 23) * 0.05 + (f.tap || 0) * 0.1;
+      t1.subVectors(b.pos, a.pos).setY(0);
+      if (t1.lengthSq() < 0.01) t1.copy(a.fwd);
+      t1.normalize();
+      a.fwd.lerp(t1, cl2(dt * 12)).normalize();
+      t2.copy(a.pos).addScaledVector(t1, L + sh);
+      t2.y = height(t2.x, t2.z) + b.h + 0.25 + f.q * 0.9 * (a.w > b.w * 0.7 ? 1 : 0.3);
+      b.pos.lerp(t2, cl2(dt * 12));
+      t3.copy(t1).negate();
+      b.fwd.lerp(t3, cl2(dt * 9)).normalize();
+      b.up.lerp(t4.set(0, 1, 0).addScaledVector(t1, 0.55 * f.q + sin5(f.t * 17) * 0.08), cl2(dt * 10)).normalize();
+      a.up.lerp(t4.set(0, 1, 0).addScaledVector(t1, -0.22 - sin5(f.t * 19) * 0.06), cl2(dt * 10)).normalize();
+      b.lift = true;
+      a.speedNow = 1.2;
+      b.speedNow = 0;
+      const h = b.heldBy[0];
+      this.mouth(a, h.to, a.kind === "mantis" ? 0.85 : 1);
+      h.to.addScaledVector(t1, -f.q * 0.7).addScaledVector(UP, 0.3 + f.q * 0.5);
+      h.s = 0.15 + 0.85 * cl2(f.q);
+      a.chomp = 0.1;
+      const j = this.partJoint(b, f.id) || b.pos;
+      if (R2() < dt * (10 + f.q * 40)) this.spray(j, UP, 3, 0.8);
+      tramp(a.pos.x, a.pos.z, 3.4, 0, 0, 1);
+      tramp(b.pos.x, b.pos.z, 3.4, 0, 0, 1);
+      if (f.q >= 1 || f.q <= 0 || f.t > f.T) {
+        const win = f.q >= 0.5;
+        f.ph = 1;
+        b.heldBy = [];
+        b.lift = false;
+        if (win) {
+          f.e = 1.25;
+          b.fin = null;
+          a.hp = min3(a.max, a.hp + a.max * 0.25);
+          this.rip(b, f.id, a, 1);
+          this.kill(b, a, true);
+          this.slow(0.75, 0.22);
+          b.fin = f;
+          this.spray(j, UP, 90, 1.8);
+        } else {
+          f.e = 0.55;
+          b.weak = 0;
+          b.hp = b.max * 0.32;
+          b.inv = 1.6;
+          b.up.set(0, 1, 0);
+          a.stun = 1.3;
+          a.vel.copy(t1).multiplyScalar(-13).setY(6);
+          a.gr = false;
+          this.chip(b.pos, UP, 20, [0.5, 0.4, 0.2], 0.08);
+          this.slow(0.25, 0.35);
+          sfx.whoosh(1.4);
+          this.shake = 1;
+          gust(b.pos.x, b.pos.z, 9, 16);
+        }
+        this.hud.finEnd(win === !!a.player);
+      }
+    }
+    goWeak(b, a) {
+      b.hp = 1;
+      b.weak = 4.6;
+      b.stun = max3(b.stun, 0.55);
+      b.venom = b.bleed = 0;
+      b.wind = 0;
+      b.last = a;
+      if (b.tear) this.endTear(b);
+      if (b.player) {
+        this.shake = 1;
+        this.fx.red = 1;
+        sfx.hurt();
+        this.hud.vib([80, 40, 80]);
+      } else if (a && a.player) {
+        sfx.crunch();
+        this.slow(0.12, 0.15);
+      }
+    }
+    // ---- рвануть: схватил лапу, потянул, оторвал
+    heavy(a) {
+      if (a.cdH > 0 || a.stun > 0 || a.dead || a.weak > 0 || a.tear || this.arms(a) <= 0) return;
+      if (this.tryFin(a)) return;
+      a.cdH = a.m.cdH;
+      a.cd = max3(a.cd, 0.5);
+      a.loud = 1;
+      a.windH = 0.26;
+      a.act = 1;
+      const b = this.aimFoe(a, a.m.reach + 2.6, 1.1, a.player ? this.cf : null);
+      if (b) {
+        a.lock = b;
+        a.lockT = 0.5;
+        t1.subVectors(b.pos, a.pos).setY(0);
+        const d = t1.length() - this.bodyR(b) * 0.8 - a.m.reach * 0.4;
+        t1.normalize();
+        if (a.gr) a.vel.addScaledVector(t1, cl2(d * 8, 0, 15));
+      } else if (a.gr) a.vel.addScaledVector(a.fwd, 7);
+      if (a.player) sfx.whoosh(1.2);
+    }
+    heavyLand(a) {
+      const b = this.aimFoe(a, a.m.reach + 0.5, 0.95), p = b && !(b.inv > 0) && (this.nearPart(b, a, "leg") || this.nearPart(b, a, "arm") || this.nearPart(b, a));
+      if (!p || b.weak > 0 || b.heldBy[0] || b.tear && b.tear.b === a) {
+        this.slash(a, a.m.reach, a.m.arc, 1);
+        this.mow(a.pos.x + a.fwd.x * 2, a.pos.z + a.fwd.z * 2, 1.8, a.fwd);
+        if (b && !(b.inv > 0)) this.hit(a, b, a.m.dmg * 1.5, { heavy: 1 });
+        return;
+      }
+      if (b.armor > 0) return this.hit(a, b, 5);
+      if (b.tear) this.endTear(b);
+      a.tear = { b, id: p.id, t: 0, T: 0.62 };
+      b.heldBy = [{ id: p.id, to: this.mouth(a, V3()), s: 0.1, a }];
+      sfx.grab();
+      if (a.player || b.player) {
+        this.shake = 0.6;
+        this.hud.vib(40);
+      }
+    }
+    endTear(a) {
+      const g = a.tear;
+      a.tear = null;
+      if (g) {
+        g.b.heldBy = [];
+      }
+    }
+    tearStep(a, dt) {
+      const g = a.tear, b = g.b;
+      if (b.dead || b.fin || a.dead || !this.hasPart(b, g.id)) return this.endTear(a);
+      g.t += dt;
+      const k = cl2(g.t / g.T), h = b.heldBy[0];
+      if (!h || h.a !== a) return this.endTear(a);
+      t1.subVectors(b.pos, a.pos).setY(0).normalize();
+      this.mouth(a, h.to, a.kind === "mantis" ? 0.85 : 1);
+      h.to.addScaledVector(t1, -k * k * 1.5).addScaledVector(UP, k * 0.9);
+      h.s = 0.15 + 0.85 * k * k;
+      b.stun = max3(b.stun, 0.12);
+      a.vel.addScaledVector(t1, -16 * k * dt);
+      const j = this.partJoint(b, g.id);
+      if (R2() < dt * 50 * k) this.spray(j, UP, 3, 0.8);
+      if (a.player || b.player) {
+        this.shake = max3(this.shake, 0.15 + k * 0.35);
+        if ((g.cr = (g.cr || 0) - dt) < 0) {
+          g.cr = 0.09;
+          sfx.creak(k);
+        }
+      }
+      if (k >= 1) {
+        const id = g.id;
+        this.endTear(a);
+        this.rip(b, id, a, 1);
+        this.spray(j, UP, 44, 1.6);
+        if (a.player || b.player) this.slow(0.42, 0.22);
+        a.chomp = 0.9;
+        this.hit(a, b, a.m.dmg * 1.7, { heavy: 1 });
+      }
+    }
+    // ---- второе умение
+    special2(a) {
+      if (a.cdE > 0 || a.stun > 0 || a.dead || a.weak > 0 || a.tear) return;
+      const k = a.kind;
+      a.cdE = a.m.cdE;
+      if (k === "ant") {
+        a.rage = 5;
+        if (a.player) {
+          sfx.hiss(1);
+          this.shake = 0.3;
+        }
+        gust(a.pos.x, a.pos.z, 5, 8);
+      } else if (k === "mantis") {
+        a.hide = 4.5;
+        if (a.player) sfx.whoosh(0.4);
+      } else if (k === "scorpion") {
+        a.armor = 2.6;
+        if (a.player) sfx.block();
+      } else {
+        const p = V3(a.pos.x + a.fwd.x * 6, 0, a.pos.z + a.fwd.z * 6), n2 = V3();
+        p.y = height(p.x, p.z);
+        grad(p, [], n2);
+        a.act2 = 0.4;
+        this.webs.push({ p: p.addScaledVector(n2, 0.22), q: new Quaternion().setFromUnitVectors(Z, n2), r: 2.7, t: 18, a, g: 0, trap: 1 });
+        this.mow(p.x, p.z, 2.4, a.fwd);
+        const my = this.webs.filter((w) => w.trap && w.a === a);
+        if (my.length > 2) my[0].t = 0;
+        if (a.player) sfx.whoosh(0.5);
+      }
+    }
+    use() {
+      const P = this.P, l = this.nearLoot;
+      if (l && !P.dead) this.pick(P, l, 1);
+    }
+    heal() {
+      const P = this.P;
+      if (P.heals > 0 && P.hp < P.max && !P.dead && !P.fin && !(P.weak > 0 && P.weak < 0.1)) {
+        P.heals--;
+        P.weak = 0;
+        P.hp = min3(P.max, P.hp + P.max * 0.4);
+        P.venom = P.bleed = 0;
+        sfx.heal();
+        this.fx.heal = 1;
       }
     }
     slash(a, r, arc, big) {
@@ -27548,7 +27909,15 @@
       s.sd = a.cn = -(a.cn || 1);
     }
     hit(a, b, d, o2 = {}) {
-      if (b.dead || b.gone) return;
+      if (b.dead || b.gone || b.fin || a.fin) return;
+      if (b.weak > 0) {
+        if (a === b) return;
+        if (a.player || b.player) {
+          if (!o2.dot || a.pos.distanceTo(b.pos) < 6) this.startFin(a, b);
+          return;
+        }
+        return this.kill(b, a, true);
+      }
       const w = ITEMS[a.gear.weapon];
       if (w) d *= w.dmg;
       if (b.gear.armor) d *= 1 - ITEMS[b.gear.armor].def;
@@ -27562,10 +27931,26 @@
         third = a.combo >= 3 || o2.po && back;
         if (third) a.combo = 0;
       }
+      if (b.armor > 0 && t2.dot(b.fwd) < -0.05) {
+        d *= 0.12;
+        if (!o2.dot) {
+          a.stun = max3(a.stun, 0.75);
+          a.vel.addScaledVector(t2, -9);
+          if (a.tear) this.endTear(a);
+        }
+        sfx.block();
+        this.chip(t3.copy(b.pos).addScaledVector(t2, -this.bodyR(b)), t4.copy(t2).negate(), 14, [1, 0.8, 0.4], 0.05);
+      }
       if (back) d *= TUNE.back;
       if (third) d *= TUNE.third;
+      if (a.hide > 0) {
+        d *= 1.8;
+        a.hide = 0;
+      }
+      if (b.hide > 0) b.hide = 0;
+      if (b.tear && (third || o2.heavy || d > 22)) this.endTear(b);
       if (b.acid > 0) d *= 1.35;
-      d = Math.round(d);
+      d = max3(1, Math.round(d));
       b.hp -= d;
       b.last = a;
       b.hurtT = 0.16;
@@ -27573,7 +27958,7 @@
       b.tgtH = a;
       if (w && w.ven) b.venom = max3(b.venom, 2.5);
       if (a.kind === "spider" && !o2.dot) b.venom = max3(b.venom, 1.5);
-      const p = t3.copy(b.pos).addScaledVector(b.up, 0.2).addScaledVector(t2, -this.bodyR(b) * 0.5), kn = (third ? 13 : 6.5) * sqrt2(a.w / (a.w + b.w)) * 1.35;
+      const p = t3.copy(b.pos).addScaledVector(b.up, 0.2).addScaledVector(t2, -this.bodyR(b) * 0.5), kn = (third || o2.heavy ? 13 : 6) * sqrt2(a.w / (a.w + b.w)) * 1.35;
       if (b.gr) {
         b.vel.addScaledVector(t2, kn);
         if (third) b.vel.y = 4;
@@ -27587,22 +27972,16 @@
         this.fx.red = min3(1, this.fx.red + 0.3 + d * 0.015);
         sfx.hurt();
         this.hud.hurt(this.angleTo(a));
-        this.hud.num(p, "-" + d, "me");
         this.hud.vib(third ? [60, 30, 90] : 45);
       } else if (a.player) {
         sfx.bite(back || third ? 1.4 : 1);
         if (back) sfx.crunch();
-        this.hud.num(p, back ? "\u0412 \u0421\u041F\u0418\u041D\u0423 ".concat(d) : String(d), back ? "w" : third ? "t" : "");
-        this.hud.hit(b.hp <= 0, a.combo, third);
+        this.hud.hit(b.hp <= 0, a.combo, third, p);
         this.hud.vib(third ? 40 : 18);
         this.shake = min3(1, 0.16 + d * 0.012 + (third ? 0.3 : 0));
         this.slow(third || back ? 0.1 : 0.055, 0.05);
       } else if (p.distanceTo(this.P.pos) < 20) sfx.bite(0.4);
-      if (b.hp <= 0) return this.kill(b, a, true);
-      if (third) {
-        const q3 = this.nearPart(b, a, "leg") || this.nearPart(b, a);
-        if (q3) this.rip(b, q3.id, a, 1);
-      }
+      if (b.hp <= 0) return this.live ? this.goWeak(b, a) : this.kill(b, a, true);
     }
     angleTo(a) {
       t1.subVectors(a.pos, this.P.pos);
@@ -27663,13 +28042,11 @@
         this.rips++;
         this.shake = max3(this.shake, 0.8);
         sfx.rip();
-        this.hud.rip("\u041E\u0442\u043E\u0440\u0432\u0430\u043B: ".concat(nm));
         this.hud.splat(3 + n2 * 2 | 0);
       } else if (b.player) {
         this.shake = 1;
         this.fx.red = 1;
         sfx.rip();
-        this.hud.rip("\u041E\u0442\u043E\u0440\u0432\u0430\u043B\u0438: ".concat(nm), 1);
         this.hud.splat(5);
         this.hud.vib([80, 50, 160]);
       } else if (b.pos.distanceTo(this.P.pos) < 18) sfx.tear();
@@ -27713,7 +28090,6 @@
       if (a !== b && a.player && !b.mini) {
         this.kills++;
         S.kills++;
-        this.hud.rip(split ? "\u0420\u0430\u0437\u043E\u0440\u0432\u0430\u043D" : "\u0423\u0431\u0438\u0442");
       }
       if (!split && !b.mini) this.hud.feed(a.player ? "\u0422\u044B \u0443\u0431\u0438\u043B: ".concat(MOBS[b.kind].whom) : "".concat(MOBS[a.kind].n, " \u0443\u0431\u0438\u043B: ").concat(b.player ? "\u0442\u0435\u0431\u044F" : MOBS[b.kind].whom), a.player || b.player);
       if (b.player) {
@@ -27833,7 +28209,9 @@
         if (a.player) sfx.sting();
       } else {
         a.act2 = 0.4;
-        this.shots.push({ a, p: this.mouth(a, V3()).add(V3(0, 0.3, 0)), v: f.clone().multiplyScalar(26), t: 0.75 });
+        const o2 = this.mouth(a, V3()).add(V3(0, 0.3, 0));
+        if (b) f.subVectors(b.pos, o2).normalize();
+        this.shots.push({ a, p: o2, v: f.clone().multiplyScalar(26), t: 0.75, o: a });
         if (a.player) sfx.whoosh(0.7);
       }
     }
@@ -27858,14 +28236,30 @@
           if (!b.dead) {
             b.webT = 1.8;
             b.stun = max3(b.stun, 0.2);
-            if (s.a.player) this.hud.word("\u041F\u043E\u0439\u043C\u0430\u043B! \u0411\u0435\u0439, \u043F\u043E\u043A\u0430 \u0441\u0442\u043E\u0438\u0442");
-            if (b.player) this.hud.word("\u0422\u044B \u0432 \u043F\u0430\u0443\u0442\u0438\u043D\u0435! \u0420\u0432\u0438\u0441\u044C \u0440\u044B\u0432\u043A\u043E\u043C");
+            b.wrap = s.a;
+            b.wrT = 0.55;
+            t1.subVectors(s.a.pos, b.pos).setY(0);
+            const d = t1.length();
+            t1.normalize();
+            b.vel.copy(t1).multiplyScalar(cl2((d - 3.5) * 3.4, 0, 24)).setY(4.5);
+            b.gr = false;
+            sfx.grab();
           }
-          this.webs.push({ p: b.pos.clone().setY(height(b.pos.x, b.pos.z) + 0.15), q: new Quaternion().setFromUnitVectors(Z, UP), r: 2.2, t: 1.8, a: s.a, g: 0 });
           break;
         }
       }
       this.shots = this.shots.filter((s) => s.t > 0);
+      for (const w of this.webs) if (w.trap && w.g >= 1 && w.t > 0.3) {
+        for (const b of this.ag) if (this.foeOf(w.a, b) && b.gr && !(b.inv > 0) && hypot2(b.pos.x - w.p.x, b.pos.z - w.p.z) < w.r * 0.8) {
+          w.t = 0.3;
+          b.webT = 1.9;
+          b.wrap = null;
+          b.vel.set(0, 0, 0);
+          if (b.player || w.a.player) sfx.grab();
+          this.chip(b.pos, UP, 14, [1, 1, 1], 0.06);
+          break;
+        }
+      }
     }
     alive() {
       return this.ag.filter((a) => !a.dead && !a.gone).length;
@@ -27885,29 +28279,61 @@
     }
     // ---- шаг существа
     act(a, dt) {
-      for (const k of ["cd", "cdS", "cdD", "slow", "stun", "hurtT", "chomp", "act2", "loud", "know", "acid", "webT", "inv", "comboT", "lockT", "actT"]) if (a[k] > 0) a[k] -= dt;
-      if (a.venom > 0) {
-        a.venom -= dt;
-        a.hp -= 2.4 * dt;
+      for (const k of ["cd", "cdS", "cdE", "cdH", "cdD", "slow", "stun", "hurtT", "chomp", "act2", "loud", "know", "acid", "webT", "inv", "comboT", "lockT", "actT", "rage", "hide", "armor", "wrT"]) if (a[k] > 0) a[k] -= dt;
+      if (a.fin) return;
+      if (a.rage > 0 && a.cd > 0) a.cd -= dt * 0.7;
+      a.guard = mixn2(a.guard || 0, a.armor > 0 ? 1 : 0, cl2(dt * 10));
+      if (a.webT > 0) a.wasW = 1;
+      else if (a.wasW) {
+        a.wasW = 0;
+        if (a.pos.distanceTo(this.P.pos) < 30) this.chip(a.pos, UP, 18, [1, 1, 1], 0.07);
       }
-      if (a.bleed > 0) {
-        a.bleed -= dt;
-        a.hp -= 0.8 * dt;
-        if ((a.dT = (a.dT || 0) - dt) < 0) {
-          a.dT = 0.25;
-          const l = a.body.legs.find((l2) => l2.torn);
-          this.spray(l ? l.hip : a.pos, UP, 2, 0.4);
-          if (R2() < 0.3) this.stain(a.pos, 0.2 + R2() * 0.3);
+      if (a.weak > 0) {
+        a.weak -= dt;
+        if (a.weak <= 0) {
+          a.weak = 0;
+          a.hp = a.max * 0.22;
+          a.inv = 0.8;
         }
+      } else {
+        if (a.venom > 0) {
+          a.venom -= dt;
+          a.hp -= 2.4 * dt;
+        }
+        if (a.bleed > 0) {
+          a.bleed -= dt;
+          a.hp -= 0.8 * dt;
+        }
+        if (a.hp <= 0) return this.live && !(a.out > 0) ? this.goWeak(a, a.last) : this.kill(a, a.last || a, true);
       }
-      if (a.hp <= 0) return this.kill(a, a.last || a, true);
+      if ((a.bleed > 0 || a.weak > 0) && (a.dT = (a.dT || 0) - dt) < 0) {
+        a.dT = 0.22;
+        const l = a.body.legs.find((l2) => l2.torn);
+        this.spray(l ? l.hip : a.pos, UP, 3, 0.5);
+        if (R2() < 0.35) this.stain(a.pos, 0.25 + R2() * 0.35);
+      }
       const I2 = a.in;
       if (a.wind > 0 && (a.wind -= dt) <= 0) {
         a.wind = 0;
         this.land(a);
       }
       if (a.windS > 0 && (a.windS -= dt) <= 0) this.sting(a);
-      if (a.dead) return;
+      if (a.windH > 0 && (a.windH -= dt) <= 0) {
+        a.windH = 0;
+        this.heavyLand(a);
+      }
+      if (a.dead || a.fin) return;
+      if (a.tear) {
+        this.tearStep(a, dt);
+        this.move(a, null, 0, dt);
+        this.hull(a);
+        return;
+      }
+      if (a.heldBy[0]) {
+        if (!a.heldBy[0].a.tear) a.heldBy = [];
+        this.move(a, null, 0, dt);
+        return;
+      }
       if (I2.atkTap && (a.cd > 0 || a.stun > 0)) a.bufT = 0.35;
       else if (a.bufT > 0) a.bufT -= dt;
       if (a.stun <= 0) {
@@ -27915,13 +28341,19 @@
           if (!(a.cd > 0)) a.bufT = 0;
           this.attack(a);
         }
-        if (I2.spec) this.special(a);
+        if (a.fin) return;
+        if (I2.hvy) this.heavy(a);
+        if (I2.spec && !(a.weak > 0)) this.special(a);
+        if (I2.spec2) this.special2(a);
       }
       if (I2.dash) this.dash(a, I2.dir);
       if (a.lock && a.lockT > 0 && !a.lock.dead) this.face(a, t4.subVectors(a.lock.pos, a.pos).setY(0).normalize(), dt, 3);
       a.running = !I2.walk && I2.dir.lengthSq() > 0.1;
       let sp = a.running ? a.m.run : a.m.walk;
       if (a.wind > 0) sp *= 0.55;
+      if (a.rage > 0) sp *= 1.3;
+      if (a.weak > 0) sp *= 0.5;
+      if (a.armor > 0) sp *= 0.45;
       if (I2.dir.lengthSq() > 0.1 && t1.copy(I2.dir).normalize().dot(a.fwd) < -0.3) sp *= 0.55;
       this.world(a, dt);
       this.move(a, a.stun > 0 ? null : I2.dir, sp, dt);
@@ -27961,8 +28393,17 @@
     brain(a, dt) {
       var _a2, _b2;
       const I2 = a.in, K3 = a.kind, m = a.m;
-      I2.atk = I2.atkTap = I2.spec = I2.dash = false;
+      I2.atk = I2.atkTap = I2.spec = I2.spec2 = I2.hvy = I2.dash = false;
       I2.walk = false;
+      if (a.weak > 0) {
+        const b = a.last && !a.last.dead ? a.last : null;
+        if (b) {
+          I2.dir.subVectors(a.pos, b.pos).setY(0).normalize();
+          this.face(a, I2.dir, dt);
+        }
+        if (a.cdD <= 0 && R2() < dt) I2.dash = true;
+        return;
+      }
       I2.dir.set(0, 0, 0);
       if (a.stun > 0) return;
       const flat = (v2) => {
@@ -28057,6 +28498,11 @@
             return;
           }
         }
+        if (a.cdE <= 0 && R2() < dt * 1.1 * sk && { ant: d2 < 9, mantis: d2 > 5 && d2 < 20, scorpion: d2 < 4 && (b.wind > 0 || a.hp < a.max * 0.6), spider: d2 > 2 && d2 < 8 }[K3]) I2.spec2 = true;
+        if (a.cdH <= 0 && d2 < m.reach * 0.8 && abs3(an) < 0.5 && !(b.weak > 0) && R2() < dt * 1.3 * sk) {
+          I2.hvy = true;
+          return;
+        }
         if (d2 > m.reach * 0.85) {
           I2.dir.copy(v2).addScaledVector(side, d2 < 9 && front > 0.3 ? { ant: 0.9, mantis: 0.5, scorpion: 0.15, spider: 0.55 }[K3] : 0.1).normalize();
           if (d2 > 6 && d2 < 11 && a.cdD <= 0 && R2() < dt * 0.5) {
@@ -28125,8 +28571,16 @@
         }
       }
     }
-    pick(a, l) {
+    pick(a, l, man) {
       const it = ITEMS[l.id];
+      if (a.player && it.slot === "heal") {
+        if (a.heals >= 3) return;
+        a.heals++;
+        this.take(l);
+        sfx.pick(1);
+        return;
+      }
+      if (a.player && !man) return;
       if (it.slot === "heal") {
         if (a.hp >= a.max) return;
         a.hp = min3(a.max, a.hp + a.max * 0.35);
@@ -28140,10 +28594,7 @@
       }
       const c = a.player ? this.cap() : 5;
       if (a.bag.length >= c) {
-        if (a.player && !(this.fullT > this.time - 0)) {
-          this.fullT = this.time - 6;
-          this.hud.word("\u0420\u044E\u043A\u0437\u0430\u043A \u043F\u043E\u043B\u043E\u043D, \u0443\u0445\u043E\u0434\u0438 \u0432 \u043D\u043E\u0440\u0443");
-        }
+        if (a.player) this.hud.word("\u0420\u044E\u043A\u0437\u0430\u043A \u043F\u043E\u043B\u043E\u043D, \u0443\u0445\u043E\u0434\u0438 \u0432 \u043D\u043E\u0440\u0443");
         return;
       }
       a.bag.push(l.id);
@@ -28164,7 +28615,7 @@
       if (this.slowT > 0 && (this.slowT -= dt0) <= 0) this.ts = 1;
       const dt = dt0 * this.ts, P = this.P, I2 = this.input;
       this.time -= dt;
-      if (this.time <= 0 && !P.dead) {
+      if (this.time <= 0 && !P.dead && !this.fin) {
         this.time = 0;
         if (mode_(this)) {
           this.place_ = this.alive();
@@ -28180,27 +28631,30 @@
         J.atk = I2.atk;
         J.atkTap = I2.atkTap;
         J.spec = I2.spec;
+        J.spec2 = I2.spec2;
+        J.hvy = I2.hvy;
         J.dash = I2.dash;
         J.walk = I2.walk || J.dir.length() < 0.55;
-        if (!(P.lockT > 0)) this.face(P, J.dir.length() > 0.2 && !(P.actT > 0) ? t4.copy(J.dir).normalize() : this.cf, dt, 1.2);
+        if (this.fp && !P.fin) {
+          if (P.lockT > 0 && P.lock && !P.lock.dead) this.cf.lerp(t4.subVectors(P.lock.pos, P.pos).setY(0).normalize(), cl2(dt * 5)).normalize();
+          this.face(P, this.cf, dt, 5);
+        } else if (!(P.lockT > 0) && !P.fin) this.face(P, J.dir.length() > 0.2 && !(P.actT > 0) ? t4.copy(J.dir).normalize() : this.cf, dt, 1.2);
         this.act(P, dt);
-        if (P.heals > 0 && P.hp < P.max * 0.35 && !P.dead) {
-          P.heals--;
-          P.hp += P.max * 0.4;
-          P.venom = P.bleed = 0;
-          sfx.heal();
-          this.hud.num(P.pos, "+\u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435", "h");
-        }
+        if (I2.use) this.use();
+        if (I2.heal) this.heal();
       }
-      I2.atkTap = I2.spec = I2.dash = 0;
+      I2.atkTap = I2.spec = I2.spec2 = I2.hvy = I2.use = I2.heal = I2.dash = 0;
+      if (this.fin) this.finStep(dt);
+      const dt9 = this.fin ? dt * 0.25 : dt;
       for (const a of this.ag.slice()) {
         if (a.player || a.gone) continue;
         if (a.dead) {
           this.deadStep(a, dt);
           continue;
         }
-        this.brain(a, dt);
-        this.act(a, dt);
+        if (a.fin) continue;
+        this.brain(a, dt9);
+        this.act(a, dt9);
       }
       this.shotStep(dt);
       this.apart(dt);
@@ -28216,7 +28670,7 @@
       if (this.ring) {
         const k = cl2((this.t0 - 18) / 125);
         this.ring.r = mixn2(46, 6, k);
-        for (const a of this.ag) if (!a.dead && !a.gone && hypot2(a.pos.x, a.pos.z) > this.ring.r) {
+        for (const a of this.ag) if (!a.dead && !a.gone && !a.fin && hypot2(a.pos.x, a.pos.z) > this.ring.r) {
           a.hp -= (4 + 7 * k) * dt;
           a.out = 0.3;
           if (a.hp <= 0) this.kill(a, a.last && a.know > 0 ? a.last : a, true);
@@ -28264,6 +28718,17 @@
         l.g.visible = l.pos.distanceTo(P.pos) < 60;
         if (l.v) this.lootStep(l, dt);
       }
+      let nl = null, nd = 3.4 + this.bodyR(P) * 0.5;
+      if (!P.dead && !P.fin) for (const l of this.loot) {
+        if (l.v || ITEMS[l.id].slot === "heal") continue;
+        const d = l.pos.distanceTo(P.pos);
+        if (d < nd) {
+          nd = d;
+          nl = l;
+        }
+      }
+      this.nearLoot = nl;
+      this.wk1 = P.dead ? null : this.ag.find((b) => this.foeOf(P, b) && b.weak > 0 && b.pos.distanceTo(P.pos) - this.bodyR(b) < P.m.reach + 1.6);
       let f = 0;
       for (const b of this.ag) if (!b.dead && !b.gone && b.tgt === P && b.mode === "fight") f = max3(f, cl2(0.9 - b.pos.distanceTo(P.pos) / 26));
       f = max3(f, 1 - P.hp / P.max > 0.7 ? 0.6 : 0);
@@ -28305,7 +28770,7 @@
       const A2 = this.ag;
       for (let i = 0; i < A2.length; i++) for (let j = i + 1; j < A2.length; j++) {
         const a = A2[i], b = A2[j];
-        if (a.dead || b.dead || a.gone || b.gone) continue;
+        if (a.dead || b.dead || a.gone || b.gone || a.fin || b.fin) continue;
         const m = (this.bodyR(a) + this.bodyR(b)) * 0.86, d = a.pos.distanceTo(b.pos);
         if (d < m && d > 0.01) {
           t1.subVectors(b.pos, a.pos).setY(0).normalize().multiplyScalar((m - d) * cl2(dt * 14));
@@ -28397,26 +28862,83 @@
       const w1 = Math.floor(this.wk / 1.57);
       if (w1 !== this.wk0 && P.gr && P.speedNow > 1) P.w > 6 ? sfx.thump(0.1 + sp * 0.08) : sfx.step();
       this.wk0 = w1;
-      const pit = this.pitch - (P.kind === "ant" ? 0.2 : 0.26), lk = f.clone().multiplyScalar(cos5(pit)).addScaledVector(u, sin5(pit)).normalize();
-      this.look.copy(lk);
+      this.fp = S.cam === 1 && !P.dead;
       if (P.dead) this.deadT += dt0;
-      const back = { ant: 5.8, mantis: 8.6, scorpion: 8.8, spider: 10.4 }[P.kind] + (P.dead ? min3(5, this.deadT * 2) : 0), e = P.pos.clone();
-      e.y = this.cy = mixn2((_a2 = this.cy) != null ? _a2 : P.pos.y, P.pos.y, cl2(dt0 * 12));
-      e.addScaledVector(u, { ant: 1.6, mantis: 2.1, scorpion: 2.3, spider: 2.4 }[P.kind]);
-      let k = 0;
-      const near = nearby(e);
-      for (let i = 1; i < 11; i++) {
-        const s2 = back * i / 10;
-        if (sd(e.x - lk.x * s2, e.y - lk.y * s2, e.z - lk.z * s2, near) < 0.45) break;
-        k = s2;
+      const e = P.pos.clone();
+      e.y = this.cy = mixn2((_a2 = this.cy) != null ? _a2 : P.pos.y, P.pos.y, cl2(dt0 * 14));
+      const lk = V3();
+      this.lp = mixn2(this.lp || 0, this.input.x || 0, cl2(dt0 * 6));
+      if (this.fp) {
+        const E = EYE[P.kind], pit = this.pitch - E[2], ph = this.wk;
+        lk.copy(f).multiplyScalar(cos5(pit)).addScaledVector(u, sin5(pit)).normalize();
+        this.kick = mixn2(this.kick || 0, P.wind > 0 || P.windH > 0 ? -0.25 : P.actT > 0.1 ? 0.42 : 0, cl2(dt0 * 18));
+        e.addScaledVector(u, E[0] + sin5(ph * 2) * 0.035 * S2 * (0.3 + sp) + sin5(performance.now() * 17e-4) * 0.012).addScaledVector(f, E[1] + this.kick * S2 * 0.5).addScaledVector(rt, cos5(ph) * 0.03 * S2 * sp);
+      } else {
+        const pit = this.pitch - (P.kind === "ant" ? 0.2 : 0.26);
+        lk.copy(f).multiplyScalar(cos5(pit)).addScaledVector(u, sin5(pit)).normalize();
+        const back = { ant: 5.8, mantis: 8.6, scorpion: 8.8, spider: 10.4 }[P.kind] + (P.dead ? min3(5, this.deadT * 2) : 0);
+        e.addScaledVector(u, { ant: 1.6, mantis: 2.4, scorpion: 2.6, spider: 3.5 }[P.kind]);
+        {
+          const o2 = { ant: 0.9, mantis: 1.5, scorpion: 1.6, spider: 2.8 }[P.kind];
+          let w = 0;
+          for (let i = 1; i < 5; i++) {
+            if (sd(e.x + rt.x * o2 * i / 4, e.y, e.z + rt.z * o2 * i / 4) < 0.6) break;
+            w = o2 * i / 4;
+          }
+          this.so = mixn2(this.so || 0, w, cl2(dt0 * 6));
+          e.addScaledVector(rt, this.so);
+        }
+        let k = 0;
+        const near = nearby(e);
+        for (let i = 1; i < 11; i++) {
+          const s2 = back * i / 10;
+          if (sd(e.x - lk.x * s2, e.y - lk.y * s2, e.z - lk.z * s2, near) < 0.45) break;
+          k = s2;
+        }
+        this.cb = this.cb === void 0 || k < this.cb ? mixn2((_b2 = this.cb) != null ? _b2 : k, k, cl2(dt0 * 18)) : mixn2(this.cb, k, cl2(dt0 * 4));
+        e.addScaledVector(lk, -max3(1.2, this.cb));
       }
-      this.cb = this.cb === void 0 || k < this.cb ? mixn2((_b2 = this.cb) != null ? _b2 : k, k, cl2(dt0 * 18)) : mixn2(this.cb, k, cl2(dt0 * 4));
-      e.addScaledVector(lk, -max3(1.2, this.cb));
+      this.look.copy(lk);
+      const F = this.fin, tgt = t4.copy(e).addScaledVector(lk, 5).clone();
+      this.fk = mixn2(this.fk || 0, F && !(F.ph && F.e < 0.3) ? 1 : 0, cl2(dt0 * (F ? 6 : 4)));
+      if (F) {
+        const z = this.bodyR(F.a) * 1.2 + this.bodyR(F.b) * 1.1 + 2.6, mid = t1.copy(F.a.pos).lerp(F.b.pos, 0.52);
+        if (!F.side) {
+          const dir = t2.subVectors(F.b.pos, F.a.pos).setY(0).normalize();
+          let bs = -99;
+          F.zk = 1;
+          for (const s2 of [1, -1]) for (const w of [0, 0.45, -0.45, 0.9, -0.9]) {
+            const v2 = V3().crossVectors(dir, UP).multiplyScalar(s2).applyAxisAngle(UP, w);
+            let n3 = (v2.dot(this.cf) < 0 ? 0.5 : 0) - abs3(w) * 2, c2 = 0;
+            const hy = height(mid.x + v2.x * z, mid.z + v2.z * z) - mid.y;
+            for (let i = 1; i < 10; i++) {
+              const k = i / 8, x = mid.x + v2.x * z * k, zz = mid.z + v2.z * z * k, y = max3(mid.y + 0.5 + z * 0.2 * k, height(x, zz) + 0.6), d = primD(x, y, zz);
+              if (d < 0.9) break;
+              c2 = k;
+            }
+            n3 += c2 * 12 - max3(0, hy - 1) * 1.5;
+            if (n3 > bs) {
+              bs = n3;
+              F.side = s2;
+              F.v = v2;
+              F.zk = cl2(c2 - 0.06, 0.45, 1.08);
+            }
+          }
+        }
+        const an = (F.t * 0.16 - 0.25) * F.side, v = t2.copy(F.v).applyAxisAngle(UP, an);
+        this.fe = (this.fe || V3()).copy(mid).addScaledVector(v, z * F.zk * (1 - min3(0.2, F.t * 0.05))).add(t3.set(0, 0.5 + z * 0.2, 0));
+        this.ft = (this.ft || V3()).copy(mid).add(t3.set(0, 0.35, 0));
+      }
+      if (this.fk > 4e-3 && this.fe) {
+        const k = this.fk * this.fk * (3 - 2 * this.fk);
+        e.lerp(this.fe, k);
+        tgt.lerp(this.ft, k);
+      }
       U.pb.value = P.kind === "ant" ? 1 : 1.5;
       this.shake = max3(0, this.shake - dt0 * 2.6);
       const s = this.shake ** 2 * 0.2, n2 = performance.now() * 1e-3;
       e.add(V3(sin5(n2 * 71) + sin5(n2 * 113), sin5(n2 * 83) + cos5(n2 * 127), cos5(n2 * 91) + sin5(n2 * 59)).multiplyScalar(s * 0.5));
-      const gy = height(e.x, e.z) + 0.5;
+      const gy = height(e.x, e.z) + (this.fp ? 0.35 : 0.5);
       if (e.y < gy) e.y = gy;
       const dd = sd(e.x, e.y, e.z);
       if (dd < 0.3) {
@@ -28425,13 +28947,14 @@
       }
       c.position.copy(e);
       c.up.copy(UP);
-      c.lookAt(t1.copy(e).addScaledVector(lk, 5));
-      const fv = (this.wide ? 60 : 74) + sp * 5 + (P.inv > 0 ? 5 : 0);
+      c.lookAt(tgt);
+      if (this.fp && this.fk < 0.5) c.rotateZ(-this.lp * 0.025 - (P.stun > 0 ? sin5(n2 * 30) * 0.03 : 0));
+      const fv = mixn2((this.fp ? this.wide ? 74 : 88 : this.wide ? 60 : 74) + sp * 5 + (P.inv > 0 || P.rage > 0 ? 7 : 0) - (P.tear ? 10 : 0), 48, this.fk);
       c.fov += (fv - c.fov) * cl2(dt0 * 6);
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
       const dec = cl2(dt0 * 2.4);
-      fx.red = max3((fx.red || 0) * (1 - dec), P.out > 0 ? 0.45 : 0, P.hp < P.max * 0.25 && !P.dead ? 0.28 + this.beat * 0.15 : 0);
+      fx.red = max3((fx.red || 0) * (1 - dec), P.out > 0 ? 0.45 : 0, P.weak > 0 ? 0.75 : P.hp < P.max * 0.25 && !P.dead ? 0.28 + this.beat * 0.15 : 0, P.rage > 0 ? 0.22 : 0);
       fx.vig = mixn2(fx.vig || 0, this.fear * 0.12, dec);
     }
     pose(a, dt) {
@@ -28441,10 +28964,11 @@
         const w = a.wind > 0;
         st = w ? -0.12 : k < 0.22 ? 1 : max3(0, 1 - (k - 0.22) / 0.3);
       } else st = a.wind > 0 ? -0.2 : k < 0.32 ? 1 : max3(0, 1 - (k - 0.32) / 0.4);
-      if (g) st = g.busy > 0 ? 0.25 + 0.3 * sin5(b.t * 26) : 0.3;
+      if (a.windH > 0) st = -0.45;
+      else if (a.tear || a.fin && a.fin.a === a) st = 0.35 + 0.25 * sin5(b.t * 24);
       b.strike += (st - b.strike) * cl2(dt * (a.kind === "mantis" ? 60 : a.kind === "spider" ? 22 : 30));
       b.grab += ((g && a.kind === "mantis" ? 1 : 0) - b.grab) * cl2(dt * 16);
-      const jaw = a.kind === "spider" ? a.sm === "charge" || g ? 1 : a.sm === "alert" ? 0.7 : 0.12 : a.on2 || a.chomp > 0 ? a.chomp > 0 ? -0.05 : 0.5 : g ? g.busy > 0 ? sin5(b.t * 30) * 0.3 + 0.3 : a.kind === "scorpion" ? 0.12 : 0.5 : a.wind > 0 ? 1 : k < 0.4 ? -0.02 : 0.28 + sin5(b.t * 2.4) * 0.12;
+      const jaw = a.kind === "spider" ? a.sm === "charge" || g ? 1 : a.sm === "alert" ? 0.7 : 0.12 : a.tear || a.fin || a.chomp > 0 ? a.chomp > 0 ? -0.05 : 0.5 : g ? g.busy > 0 ? sin5(b.t * 30) * 0.3 + 0.3 : a.kind === "scorpion" ? 0.12 : 0.5 : a.wind > 0 ? 1 : k < 0.4 ? -0.02 : 0.28 + sin5(b.t * 2.4) * 0.12;
       b.jaw += (jaw - b.jaw) * cl2(dt * 26);
       b.sting += ((a.act2 > 0 ? 1 : 0) - b.sting) * cl2(dt * 17);
       b.guard = a.guard || 0;
@@ -28476,6 +29000,11 @@
       U.t.value += dt;
       U.me.value.copy(P.pos);
       U.cam.value.copy(cp);
+      if (this.fin) {
+        U.me.value.copy(this.fin.b.pos);
+        U.seg.value.copy(cp);
+      } else if (this.fp) U.seg.value.copy(P.pos).addScaledVector(this.cf, P.kind === "ant" ? 5 : 6.5);
+      else U.seg.value.copy(cp);
       const fc = P.pos;
       if (this.sun.castShadow) {
         const s = 60 / this.sun.shadow.mapSize.x, ax = t1.crossVectors(UP, SUN).normalize(), ay = t2.crossVectors(SUN, ax), T4 = this.sun.target.position.set(fc.x + this.look.x * 11, 0, fc.z + this.look.z * 11), a = T4.dot(ax), b = T4.dot(ay);
@@ -28486,7 +29015,27 @@
       U.sun.value.copy(SUN).transformDirection(this.cam.matrixWorldInverse);
       this.sky.position.copy(cp);
       pool2.begin();
-      let ns = 0;
+      let ns = 0, nwr = 0, nth = 0;
+      const seg = (A2, B, w) => {
+        if (nth > 116) return;
+        t1.subVectors(B, A2);
+        const l = t1.length();
+        this.threadM.setMatrixAt(nth++, m.compose(t2.copy(A2).addScaledVector(t1, 0.5), q.setFromUnitVectors(UP, t1.multiplyScalar(1 / (l || 1))), t3.set(w, l, w)));
+      }, sA = V3(), sB = V3(), sD = V3(), thread = (A2, B, w, sp = 0.5) => {
+        sD.subVectors(B, A2);
+        const L = sD.length(), sx = -sD.z / (L || 1), sz = sD.x / (L || 1);
+        for (let s = 0; s < 3; s++) {
+          const o2 = (s - 1) * sp;
+          for (let i = 0; i < 5; i++) for (const [v, k] of [[sA, i / 5], [sB, (i + 1) / 5]]) {
+            const a = sin5(k * PI5);
+            v.copy(A2).addScaledVector(sD, k);
+            v.x += sx * o2 * k;
+            v.z += sz * o2 * k;
+            v.y -= a * L * (0.03 + 0.025 * s) - a * 0.12 * sin5(U.t.value * 40 + s * 2 + k * 9);
+            if (v === sB) seg(sA, sB, w);
+          }
+        }
+      };
       for (const a of this.ag) {
         if (a.gone || a.split) continue;
         this.pose(a, dt);
@@ -28495,7 +29044,31 @@
         pool2.lo = cd > (a.kind === "spider" ? 24 : 15) * (T_LOW ? 0.5 : 1);
         pool2.line = !a.dead && !a.player && cd < 52 && (a === this.aimT || this.seen(P, a) || cd < 14) ? a === this.aimT ? HOTL : RED : null;
         pool2.weak = null;
-        drawBug(pool2, a, dt);
+        if (a.hide > 0) {
+          if (!a.player) pool2.line = null;
+          b2.copy(a.body.col);
+          a.body.col.multiply(HIDEC);
+        } else if (a.rage > 0) a.body.col.lerp(RAGEC, 0.45 + 0.2 * sin5(U.t.value * 14));
+        else if (a.weak > 0) a.body.col.multiplyScalar(0.75 + 0.35 * sin5(U.t.value * 9));
+        const fpv = a.player && this.fp && this.fk < 0.35;
+        if (fpv) {
+          const o2 = a.body.on, h = o2.head, w = a.body.was;
+          if (a.kind === "mantis") {
+            o2.head = false;
+            a.body.was = null;
+          }
+          if (a.kind === "scorpion" || a.kind === "spider" || a.kind === "ant") pool2.skipCore = 0;
+          drawBug(pool2, a, dt);
+          o2.head = h;
+          a.body.was = w;
+        } else drawBug(pool2, a, dt);
+        if (a.webT > 0 && nwr < 84) {
+          const r0 = this.bodyR(a) * 1.05, k = min3(1, a.webT * 3);
+          for (let i = 0; i < 9; i++) {
+            q.setFromAxisAngle(t1.set(sin5(i * 2.1), cos5(i * 1.3), sin5(i * 3.7)).normalize(), i * 0.9 + 0.4);
+            this.wrapM.setMatrixAt(nwr++, m.compose(t2.copy(a.pos).addScaledVector(a.fwd, sin5(i * 1.9) * r0 * 0.45), q, t3.set(r0 * k, r0 * k * (0.75 + 0.2 * sin5(i)), r0 * k)));
+          }
+        }
         if (ns < 58) {
           t3.copy(a.pos);
           const d = sd(t3.x, t3.y, t3.z, a.near);
@@ -28528,11 +29101,21 @@
       this.chipM.instanceMatrix.needsUpdate = this.chipM.instanceColor.needsUpdate = true;
       let nw = 0;
       for (const w of this.webs) if (nw < 16) {
-        const s = w.r * w.g * min3(1, w.t);
+        const s = w.r * w.g * min3(1, w.t * 3);
         this.webM.setMatrixAt(nw++, m.compose(w.p, w.q, t1.set(s, s, 1)));
+      }
+      for (const s of this.shots) if (nw < 16) {
+        const z = 0.5 + min3(1, (0.75 - s.t) * 4) * 1.5;
+        this.webM.setMatrixAt(nw++, m.compose(s.p, q.setFromUnitVectors(Z, t2.copy(s.v).normalize()).multiply(q2.setFromAxisAngle(Z, s.t * 9)), t1.set(z, z, 1)));
       }
       this.webM.count = nw;
       this.webM.instanceMatrix.needsUpdate = true;
+      for (const s of this.shots) if (s.o) thread(this.mouth(s.o, V3()), s.p, 0.035, 0.9);
+      for (const a of this.ag) if (a.wrT > 0 && a.wrap && !a.wrap.dead) thread(this.mouth(a.wrap, V3()), a.pos, 0.045, 1);
+      this.threadM.count = nth;
+      this.threadM.instanceMatrix.needsUpdate = true;
+      this.wrapM.count = nwr;
+      this.wrapM.instanceMatrix.needsUpdate = true;
       let nq = 0;
       for (const s of this.shots) this.shotM.setMatrixAt(nq++, m.compose(s.p, q.setFromAxisAngle(UP, s.t * 20), t1.set(1, 1, 1)));
       this.shotM.count = nq;
@@ -28540,7 +29123,7 @@
       for (const s of this.slashes) if (s.visible) {
         const k = 1 - s.t / s.T, r = s.r * (0.72 + 0.28 * sqrt2(k));
         s.scale.set(r * s.sd, 1, r);
-        s.material.opacity = (1 - k) * 0.6;
+        s.material.opacity = (1 - k) * (this.fp ? 0.4 : 0.6);
       }
       if (this.ring) {
         const r = this.ring.r;
@@ -28601,7 +29184,7 @@
   renderer.shadowMap.enabled = !OLD;
   renderer.shadowMap.type = PCFSoftShadowMap;
   var post = null;
-  U.far.value = T3 ? 40 : 54;
+  U.far.value = T3 ? 48 : 58;
   if (OLD) renderer.toneMapping = ACESFilmicToneMapping;
   var view3 = (s, c, k = 1) => {
     if (post) post.render(s, c);
@@ -28657,7 +29240,7 @@
     $("tabs").innerHTML = [["go", "\u0411\u043E\u0439"], ["stash", "\u0421\u043A\u043B\u0430\u0434"], ["market", "\u0420\u044B\u043D\u043E\u043A"], ["mobs", "\u0411\u043E\u0439\u0446\u044B"]].map(([k, n2]) => '<button data-tab="'.concat(k, '" class="').concat(tab === k ? "on" : "", '">').concat(n2, "</button>")).join("");
     const m = MOBS[S.mob], P = $("panel"), needScan = S.map === "scan" && !S.photo;
     let h = "";
-    if (tab === "go") h = '<div class="modes"><button data-mode="arena" class="'.concat(S.mode === "arena" ? "on" : "", '"><b>\u0410\u0440\u0435\u043D\u0430</b><small>10 \u0431\u043E\u0439\u0446\u043E\u0432, \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0436\u0438\u0432\u043E\u0439</small></button><button data-mode="loot" class="').concat(S.mode === "loot" ? "on" : "", '"><b>\u0412\u044B\u043B\u0430\u0437\u043A\u0430</b><small>\u0441\u043E\u0431\u0435\u0440\u0438 \u0434\u043E\u0431\u044B\u0447\u0443 \u0438 \u0443\u0439\u0434\u0438 \u0432 \u043D\u043E\u0440\u0443</small></button></div>\n    <div class="mobs">').concat(Object.keys(MOBS).map((k) => '<button data-mob="'.concat(k, '" class="').concat(S.mob === k ? "on" : "", '">').concat(MOBS[k].n, "<small>").concat(left(k), "</small></button>")).join(""), '</div>\n    <p class="q">').concat(m.q, " <b>").concat(m.spec, ".</b> ").concat(m.sd, "</p>").concat(bars(m), '\n    <div class="maps">').concat(mapsOf().map((k) => '<button data-map="'.concat(k, '" class="').concat(S.map === k ? "on" : "", '" style="background:linear-gradient(').concat(BIOMES[k].sky[0], ",").concat(BIOMES[k].sky[1], " 52%,").concat(BIOMES[k].th, ' 53%)"><span>').concat(BIOMES[k].n, "</span></button>")).join(""), "</div>").concat(S.map === "scan" ? '<div class="scan">'.concat(S.photo ? '<img src="'.concat(S.photo, '" alt="\u0422\u0432\u043E\u0451 \u0444\u043E\u0442\u043E">') : "", "<div><p>").concat(scanT || "\u0421\u043D\u0438\u043C\u0438 \u0441\u0432\u0435\u0440\u0445\u0443 \u0441\u0442\u043E\u043B \u0438\u043B\u0438 \u043F\u043E\u043B \u0441 \u043F\u0440\u0435\u0434\u043C\u0435\u0442\u0430\u043C\u0438. \u041F\u0440\u0435\u0434\u043C\u0435\u0442\u044B \u0441\u0442\u0430\u043D\u0443\u0442 \u0441\u043A\u0430\u043B\u0430\u043C\u0438, \u0442\u0440\u0430\u0432\u0443 \u0438\u0433\u0440\u0430 \u0434\u043E\u0440\u0438\u0441\u0443\u0435\u0442 \u0441\u0430\u043C\u0430.", '</p><label class="btn" for="cam">').concat(S.photo ? "\u0421\u043D\u044F\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E" : "\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u0444\u043E\u0442\u043E", "</label></div></div>") : "", "\n    ").concat(S.mode === "arena" ? "<p>\u041D\u0430 \u0430\u0440\u0435\u043D\u0435 \u0432\u0441\u0435 \u0440\u0430\u0432\u043D\u044B: \u0441\u043D\u0430\u0440\u044F\u0436\u0435\u043D\u0438\u0435 \u043D\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442. \u0417\u0435\u043B\u0451\u043D\u044B\u0435 \u043A\u0430\u043F\u043B\u0438 \u043D\u0430 \u043F\u043E\u043B\u0435 \u043B\u0435\u0447\u0430\u0442.</p>" : "", '<div class="eq" ').concat(S.mode === "arena" ? "hidden" : "", ">").concat(Object.keys(SL).map((k) => '<button class="slot" data-slot="'.concat(k, '" style="border-color:').concat(S.eq[k] ? RAR[ITEMS[S.eq[k]].r][1] : "transparent", '">').concat(S.eq[k] ? img(S.eq[k]) : "<span>".concat(SL[k], "</span>"), "</button>")).join(""), '<button class="slot" data-tab="market">').concat(S.stash.resin ? img("resin") + '<span class="q">'.concat(Math.min(3, S.stash.resin), "</span>") : "<span>\u041B\u0435\u0447\u0435\u043D\u0438\u0435</span>", "</button></div>");
+    if (tab === "go") h = '<div class="modes"><button data-mode="arena" class="'.concat(S.mode === "arena" ? "on" : "", '"><b>\u0410\u0440\u0435\u043D\u0430</b><small>10 \u0431\u043E\u0439\u0446\u043E\u0432, \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0436\u0438\u0432\u043E\u0439</small></button><button data-mode="loot" class="').concat(S.mode === "loot" ? "on" : "", '"><b>\u0412\u044B\u043B\u0430\u0437\u043A\u0430</b><small>\u0441\u043E\u0431\u0435\u0440\u0438 \u0434\u043E\u0431\u044B\u0447\u0443 \u0438 \u0443\u0439\u0434\u0438 \u0432 \u043D\u043E\u0440\u0443</small></button></div>\n    <div class="mobs">').concat(Object.keys(MOBS).map((k) => '<button data-mob="'.concat(k, '" class="').concat(S.mob === k ? "on" : "", '">').concat(MOBS[k].n, "<small>").concat(left(k), "</small></button>")).join(""), '</div>\n    <p class="q">').concat(m.q, " <b>").concat(m.spec, ".</b> ").concat(m.sd, " <b>").concat(m.s2, ".</b> ").concat(m.s2d, "</p>").concat(bars(m), '\n    <div class="maps">').concat(mapsOf().map((k) => '<button data-map="'.concat(k, '" class="').concat(S.map === k ? "on" : "", '" style="background:linear-gradient(').concat(BIOMES[k].sky[0], ",").concat(BIOMES[k].sky[1], " 52%,").concat(BIOMES[k].th, ' 53%)"><span>').concat(BIOMES[k].n, "</span></button>")).join(""), "</div>").concat(S.map === "scan" ? '<div class="scan">'.concat(S.photo ? '<img src="'.concat(S.photo, '" alt="\u0422\u0432\u043E\u0451 \u0444\u043E\u0442\u043E">') : "", "<div><p>").concat(scanT || "\u0421\u043D\u0438\u043C\u0438 \u0441\u0432\u0435\u0440\u0445\u0443 \u0441\u0442\u043E\u043B \u0438\u043B\u0438 \u043F\u043E\u043B \u0441 \u043F\u0440\u0435\u0434\u043C\u0435\u0442\u0430\u043C\u0438. \u041F\u0440\u0435\u0434\u043C\u0435\u0442\u044B \u0441\u0442\u0430\u043D\u0443\u0442 \u0441\u043A\u0430\u043B\u0430\u043C\u0438, \u0442\u0440\u0430\u0432\u0443 \u0438\u0433\u0440\u0430 \u0434\u043E\u0440\u0438\u0441\u0443\u0435\u0442 \u0441\u0430\u043C\u0430.", '</p><label class="btn" for="cam">').concat(S.photo ? "\u0421\u043D\u044F\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E" : "\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u0444\u043E\u0442\u043E", "</label></div></div>") : "", "\n    ").concat(S.mode === "arena" ? "<p>\u041D\u0430 \u0430\u0440\u0435\u043D\u0435 \u0432\u0441\u0435 \u0440\u0430\u0432\u043D\u044B: \u0441\u043D\u0430\u0440\u044F\u0436\u0435\u043D\u0438\u0435 \u043D\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442. \u0417\u0435\u043B\u0451\u043D\u044B\u0435 \u043A\u0430\u043F\u043B\u0438 \u043D\u0430 \u043F\u043E\u043B\u0435 \u044D\u0442\u043E \u043B\u0435\u0447\u0435\u043D\u0438\u0435, \u043F\u043E\u0434\u0431\u0438\u0440\u0430\u044E\u0442\u0441\u044F \u0441\u0430\u043C\u0438.</p>" : "", '<div class="eq" ').concat(S.mode === "arena" ? "hidden" : "", ">").concat(Object.keys(SL).map((k) => '<button class="slot" data-slot="'.concat(k, '" style="border-color:').concat(S.eq[k] ? RAR[ITEMS[S.eq[k]].r][1] : "transparent", '">').concat(S.eq[k] ? img(S.eq[k]) : "<span>".concat(SL[k], "</span>"), "</button>")).join(""), '<button class="slot" data-tab="market">').concat(S.stash.resin ? img("resin") + '<span class="q">'.concat(Math.min(3, S.stash.resin), "</span>") : "<span>\u041B\u0435\u0447\u0435\u043D\u0438\u0435</span>", "</button></div>");
     if (tab === "stash") {
       const ids = Object.keys(S.stash).sort((a, b) => ITEMS[b].r - ITEMS[a].r || ITEMS[b].p - ITEMS[a].p);
       if (!ids.includes(sel)) sel = ids[0];
@@ -28753,7 +29336,7 @@
         add(S.eq[d.slot]);
         S.eq[d.slot] = "";
       } else if (own.length) {
-        const k = own.sort((a, b2) => ITEMS[b2].p - ITEMS[a].p)[0];
+        const k = own.sort((a, b3) => ITEMS[b3].p - ITEMS[a].p)[0];
         add(k, -1);
         S.eq[d.slot] = k;
       } else {
@@ -28842,7 +29425,8 @@
   }
   function how() {
     const m = MOBS[S.mob];
-    modal("<h2>".concat(m.n, '</h2><div class="keys">').concat((T3 ? [["\u0423\u0434\u0430\u0440", m.atk, "\u0431\u0435\u0439 \u043F\u043E \u0432\u0440\u0430\u0433\u0443, \u043D\u0430\u0441\u0435\u043A\u043E\u043C\u043E\u0435 \u0441\u0430\u043C\u043E \u0434\u043E\u0432\u0435\u0440\u043D\u0451\u0442\u0441\u044F. \u0414\u0435\u0440\u0436\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u0438\u0442\u044C \u043F\u043E\u0434\u0440\u044F\u0434"], ["\u0423\u043C\u0435\u043D\u0438\u0435", m.spec, m.sd], ["\u0420\u044B\u0432\u043E\u043A", "\u0420\u044B\u0432\u043E\u043A", "\u0432 \u044D\u0442\u043E\u0442 \u043C\u0438\u0433 \u043F\u043E \u0442\u0435\u0431\u0435 \u043D\u0435 \u043F\u043E\u043F\u0430\u0441\u0442\u044C"]] : [["\u041B\u0435\u0432\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430", m.atk, "\u0434\u0435\u0440\u0436\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u0438\u0442\u044C \u043F\u043E\u0434\u0440\u044F\u0434"], ["\u041F\u0440\u0430\u0432\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430", m.spec, m.sd], ["\u041F\u0440\u043E\u0431\u0435\u043B", "\u0420\u044B\u0432\u043E\u043A", "\u0432 \u044D\u0442\u043E\u0442 \u043C\u0438\u0433 \u043F\u043E \u0442\u0435\u0431\u0435 \u043D\u0435 \u043F\u043E\u043F\u0430\u0441\u0442\u044C"], ["WASD \u0438 \u043C\u044B\u0448\u044C", "\u0411\u0435\u0433 \u0438 \u043E\u0431\u0437\u043E\u0440", "Shift: \u0438\u0434\u0442\u0438 \u0442\u0438\u0445\u043E, \u0442\u0440\u0430\u0432\u0430 \u043F\u0440\u044F\u0447\u0435\u0442"]]).map(([k, n2, d]) => "<kbd>".concat(k, "</kbd><span><b>").concat(n2, "</b>").concat(d ? ": " + d : "", "</span>")).join(""), '</div><p><b>\u0423\u0434\u0430\u0440 \u0432 \u0441\u043F\u0438\u043D\u0443 \u043F\u043E\u0447\u0442\u0438 \u0432\u0434\u0432\u043E\u0435 \u0441\u0438\u043B\u044C\u043D\u0435\u0435. \u0422\u0440\u0435\u0442\u0438\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E\u0434\u0440\u044F\u0434 \u043E\u0442\u0440\u044B\u0432\u0430\u0435\u0442 \u043B\u0430\u043F\u0443.</b> \u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u0438\u0447\u0435\u0433\u043E \u043F\u043E\u043C\u043D\u0438\u0442\u044C \u043D\u0435 \u043D\u0430\u0434\u043E.</p><button class="go" data-close="1">\u041F\u043E\u043D\u044F\u043B</button>'));
+    modal("<h2>".concat(m.n, '</h2><div class="keys">').concat([["\u041B\u041A\u041C", m.atk, "\u0434\u0435\u0440\u0436\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u0438\u0442\u044C \u043F\u043E\u0434\u0440\u044F\u0434"], ["\u041F\u041A\u041C", m.hvy, "\u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043B\u0430\u043F\u0443 \u0438 \u043E\u0442\u0440\u044B\u0432\u0430\u0435\u0442"], ["Q", m.spec, m.sd], ["E", m.s2, m.s2d], ["\u041F\u0440\u043E\u0431\u0435\u043B", "\u0420\u044B\u0432\u043E\u043A", "\u0432 \u044D\u0442\u043E\u0442 \u043C\u0438\u0433 \u043F\u043E \u0442\u0435\u0431\u0435 \u043D\u0435 \u043F\u043E\u043F\u0430\u0441\u0442\u044C"]].map(([k, n2, d]) => "".concat(T3 ? "" : key2(k), "<span><b>").concat(n2, "</b>: ").concat(d, "</span>")).join(""), "</div><p>\u0412\u0440\u0430\u0433 \u043E\u0441\u043B\u0430\u0431 \u0438 \u0448\u0430\u0442\u0430\u0435\u0442\u0441\u044F? \u041F\u043E\u0434\u043E\u0439\u0434\u0438 \u0438 \u0436\u043C\u0438 <b>\u0414\u043E\u0431\u0438\u0442\u044C</b>, \u0434\u0430\u043B\u044C\u0448\u0435 \u0441\u0442\u0443\u0447\u0438 \u043F\u043E \u043A\u043D\u043E\u043F\u043A\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u043D\u0435\u0433\u043E. \u0414\u043E\u0431\u0438\u0432\u0430\u044E\u0442 \u0442\u0435\u0431\u044F: \u0441\u0442\u0443\u0447\u0438, \u0447\u0442\u043E\u0431\u044B \u0432\u044B\u0440\u0432\u0430\u0442\u044C\u0441\u044F. ").concat(T3 ? "\u041A\u043D\u043E\u043F\u043A\u0430 \xAB\u0412\u0438\u0434\xBB \u043C\u0435\u043D\u044F\u0435\u0442 \u0432\u0438\u0434 \u0438\u0437 \u0433\u043B\u0430\u0437 \u0438 \u0441\u0437\u0430\u0434\u0438." : "<b>F</b> \u0432\u0437\u044F\u0442\u044C, <b>R</b> \u043B\u0435\u0447\u0438\u0442\u044C\u0441\u044F, <b>V</b> \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u0438\u0434, <b>Shift</b> \u0438\u0434\u0442\u0438 \u0442\u0438\u0445\u043E.", '</p><button class="go" data-close="1">\u041F\u043E\u043D\u044F\u043B</button>'));
+    if (T3) $("modal").querySelector(".keys").classList.add("one");
   }
   function toMenu(t = "go") {
     var _a2;
@@ -28872,7 +29456,7 @@
     size();
     game.start(S.mob, S.mode === "arena" ? { weapon: "", armor: "", bag: "" } : { ...S.eq }, h, S.mode);
     const m = MOBS[S.mob];
-    for (const [i, n2, k] of [["bA", m.atk, "\u041B\u041A\u041C"], ["bS", m.spec, "\u041F\u041A\u041C"], ["bD", "\u0420\u044B\u0432\u043E\u043A", "\u041F\u0440\u043E\u0431\u0435\u043B"]]) {
+    for (const [i, n2, k] of [["bA", m.atk, "\u041B\u041A\u041C"], ["bH", m.hvy, "\u041F\u041A\u041C"], ["bS", m.spec, "Q"], ["bE", m.s2, "E"], ["bD", "\u0420\u044B\u0432\u043E\u043A", "\u041F\u0440\u043E\u0431\u0435\u043B"], ["bL", "\u041B\u0435\u0447\u0438\u0442\u044C", "R"], ["bV", "\u0412\u0438\u0434", "V"]]) {
       const b = $(i);
       b.innerHTML = "<i></i><b>".concat(n2, "</b>").concat(T3 ? "" : key2(k));
       b.q = b.r = void 0;
@@ -28920,7 +29504,9 @@
       this.bagK = hudQ.t = hudQ.h = "";
       $("bag").innerHTML = "";
       $("combo").className = "";
-      $("rip").style.opacity = 0;
+      this.fin(null);
+      $("bU").l = 0;
+      for (const k of ["hl", "wk", "pw"]) hudQ[k] = void 0;
       $("node").n = void 0;
     },
     msg(t) {
@@ -28930,23 +29516,20 @@
       msgT = setTimeout(() => $("msg").style.opacity = 0, 2200);
     },
     word(t) {
-      this.msg(t);
-    },
-    rip(t, bad) {
-      const r = $("rip");
-      r.textContent = t;
-      r.className = bad ? "bad" : "";
-      pop(r, { opacity: 1, transform: "translate(-50%,0) scale(1.35)" }, { opacity: 0, transform: "translate(-50%,0) scale(1)" }, "transform .16s,opacity .4s .9s");
+      if (/Рюкзак|последний/.test(t)) this.msg(t);
     },
     vib(v) {
       var _a2;
       if (T3) (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, v);
     },
-    hit(k, n2, third) {
+    hit(k, n2, third, p) {
       const h = $("hm");
-      if (this.np) {
-        h.style.left = this.np[0] + "px";
-        h.style.top = this.np[1] + "px";
+      if (p) {
+        _p.copy(p).project(game.cam);
+        if (_p.z < 1) {
+          h.style.left = (_p.x + 1) / 2 * VW + "px";
+          h.style.top = (1 - _p.y) / 2 * VH + "px";
+        }
       }
       h.className = k ? "k" : "";
       pop(h, { opacity: 1, transform: "translate(-50%,-50%) scale(1.3)" }, { opacity: 0, transform: "translate(-50%,-50%) scale(.9)" }, "transform .12s,opacity .22s .08s");
@@ -28959,33 +29542,35 @@
     },
     splat() {
     },
-    num(p, t, c) {
-      if (!t) return;
-      _p.copy(p);
-      _p.y += 0.8;
-      _p.project(game.cam);
-      if (_p.z > 1) return;
-      this.np = [(_p.x + 1) / 2 * VW, (1 - _p.y) / 2 * VH + 26];
-      const e = document.createElement("b");
-      e.textContent = t;
-      e.className = c || "";
-      e.style.left = (_p.x + 1) / 2 * VW + (Math.random() - 0.5) * 30 + "px";
-      e.style.top = Math.max(60, (1 - _p.y) / 2 * VH - 20) + "px";
-      const N = $("nums");
-      N.append(e);
-      if (N.children.length > 10) N.firstChild.remove();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        e.style.transform = "translate(-50%,-64px) scale(1)";
-        e.style.opacity = 0;
-      }));
-      setTimeout(() => e.remove(), 900);
+    fin(f, me) {
+      const e = $("fin");
+      this.fn = f;
+      if (!f) {
+        e.hidden = true;
+        $("hud").classList.remove("cut");
+        return;
+      }
+      e.hidden = false;
+      e.className = "";
+      $("hud").classList.add("cut");
+      const mine = f.a.player || f.b.player;
+      $("finT").textContent = !mine ? "" : me ? "\u0412\u044B\u0440\u0432\u0438\u0441\u044C!" : "\u0414\u043E\u0431\u0435\u0439!";
+      $("finH").innerHTML = mine ? T3 ? "\u0421\u0442\u0443\u0447\u0438 \u043F\u043E \u044D\u043A\u0440\u0430\u043D\u0443" : "".concat(key2("\u041B\u041A\u041C"), " \u0438\u043B\u0438 ").concat(key2("\u041F\u0440\u043E\u0431\u0435\u043B"), " \u0436\u043C\u0438 \u0447\u0430\u0441\u0442\u043E") : "";
+      $("finB").hidden = !mine;
+    },
+    finEnd(win) {
+      const e = $("fin");
+      $("finT").textContent = win ? "" : "";
+      $("finH").textContent = "";
+      $("finB").hidden = true;
+      e.className = "done";
     },
     plates(g) {
       const P = g.P, o2 = [];
       for (const b of g.ag) {
         if (b.player || b.dead || b.gone) continue;
         const d = b.pos.distanceTo(P.pos);
-        if (d > 46 || !(g.seen(P, b) || d < 9)) continue;
+        if (b.hide > 0 || d > (b === g.aimT ? 46 : 26) || !(g.seen(P, b) || d < 9)) continue;
         _p.copy(b.pos).addScaledVector(b.up, g.bodyR(b) + 1).project(g.cam);
         if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.1) continue;
         o2.push([d, b, (_p.x + 1) / 2 * VW, (1 - _p.y) / 2 * VH]);
@@ -29017,7 +29602,7 @@
           e.k = k;
           e.firstChild.textContent = "".concat(b.name, ", ").concat(MOBS[b.kind].n.toLowerCase());
         }
-        const cl3 = b === g.aimT ? "aim" : "";
+        const cl3 = b.weak > 0 ? "weak" : b === g.aimT ? "aim" : "";
         if (e.className !== cl3) e.className = cl3;
         e.style.transform = "translate(".concat(x | 0, "px,").concat(Math.max(54, y) | 0, "px) translate(-50%,-100%)");
         e.style.opacity = d < 26 ? 1 : 0.6;
@@ -29097,8 +29682,34 @@
         this.cb = 0;
         $("combo").className = "";
       }
+      if (this.fn && !this.fn.ph) {
+        const me = this.fn.b.player, q3 = me ? 1 - this.fn.q : this.fn.q;
+        setW($("finB").firstElementChild, Math.max(0, Math.min(1, q3)));
+        $("finT").style.transform = "scale(".concat(1 + (this.fn.tap || 0) * 0.16, ")");
+      }
+      const nl = g.nearLoot, ub = $("bU");
+      if (ub.l !== nl) {
+        ub.l = nl;
+        ub.style.display = nl ? "" : "none";
+        if (nl) ub.innerHTML = "".concat(img(nl.id), "<b>\u0412\u0437\u044F\u0442\u044C</b>").concat(T3 ? "" : key2("F"));
+      }
+      if (hudQ.hl !== P.heals) {
+        hudQ.hl = P.heals;
+        $("bL").classList.toggle("off", !P.heals);
+        $("bL").children[1].textContent = "\u041B\u0435\u0447\u0438\u0442\u044C ".concat(P.heals);
+      }
+      const wk = !!g.wk1;
+      if (hudQ.wk !== wk) {
+        hudQ.wk = wk;
+        $("bA").classList.toggle("kill", wk);
+        $("bA").children[1].textContent = wk ? "\u0414\u043E\u0431\u0438\u0442\u044C" : P.m.atk;
+      }
+      if (hudQ.pw !== P.weak > 0) {
+        hudQ.pw = P.weak > 0;
+        if (hudQ.pw) this.msg("\u0422\u044B \u043D\u0430 \u0433\u0440\u0430\u043D\u0438! \u0423\u043F\u043E\u043B\u0437\u0430\u0439 \u0438\u043B\u0438 \u043B\u0435\u0447\u0438\u0441\u044C");
+      }
       this.plates(g);
-      const nn = g.nearN, ne = $("node");
+      const nn = nl ? null : g.nearN, ne = $("node");
       if (nn !== ne.n) {
         ne.n = nn;
         ne.style.display = nn ? "block" : "none";
@@ -29127,6 +29738,9 @@
       };
       cdb("bA", P.cd / P.m.cd);
       cdb("bS", P.cdS / P.m.cdS);
+      cdb("bH", P.cdH / P.m.cdH);
+      cdb("bE", P.cdE / P.m.cdE);
+      $("bL").firstChild.style.height = "0";
       cdb("bD", P.cdD / P.m.cdD);
       const el = $("marks").children;
       if (el.length) {
@@ -29168,8 +29782,17 @@
     if (e.repeat) return;
     K2[e.code] = 1;
     if (e.code === "Space") I().dash = 1;
-    if (e.code === "KeyQ" || e.code === "KeyE") I().spec = 1;
+    if (game.fin && ["Space", "KeyF", "KeyE", "KeyQ", "Enter"].includes(e.code)) return game.mash();
+    if (e.code === "KeyQ") I().spec = 1;
+    if (e.code === "KeyE") I().spec2 = 1;
+    if (e.code === "KeyF") I().use = 1;
+    if (e.code === "KeyR") I().heal = 1;
+    if (e.code === "KeyV") view();
   });
+  function view() {
+    S.cam = S.cam ? 0 : 1;
+    save();
+  }
   addEventListener("keyup", (e) => K2[e.code] = 0);
   addEventListener("blur", () => {
     for (const k in K2) K2[k] = 0;
@@ -29186,11 +29809,12 @@
       unlock();
       if (e.target.closest("button")) return;
       if (document.pointerLockElement !== $("gl")) lock();
+      if (game.fin) return game.mash();
       if (e.button === 0) {
         I().atk = 1;
         I().atkTap = 1;
       }
-      if (e.button === 2) I().spec = 1;
+      if (e.button === 2) I().hvy = 1;
       drag = [e.clientX, e.clientY];
     };
     gl.addEventListener("mousedown", dn);
@@ -29212,14 +29836,18 @@
     const s = $("stick"), kn = s.firstElementChild;
     gl.addEventListener("pointerdown", (e) => {
       unlock();
+      if (game.fin) {
+        game.mash();
+        return;
+      }
       if (e.target.closest("button")) return;
-      const x = px(e), y = py(e);
-      if (x < VW * 0.45 && !st) {
+      const x = Math.max(72, px(e)), y = Math.min(VH - 66, Math.max(VH * 0.42, py(e)));
+      if (px(e) < VW * 0.42 && py(e) > VH * 0.28 && !st) {
         st = { id: e.pointerId, x, y };
         s.style.left = x - 62 + "px";
         s.style.top = y - 62 + "px";
         s.style.bottom = "auto";
-      } else if (!lk) lk = { id: e.pointerId, x, y };
+      } else if (!lk) lk = { id: e.pointerId, x: px(e), y: py(e) };
     });
     addEventListener("pointermove", (e) => {
       if (mode !== "game") return;
@@ -29274,12 +29902,18 @@
       b.addEventListener("pointercancel", z);
     };
     bt("bA", () => {
+      if (game.fin) return game.mash();
       I().atk = 1;
       I().atkTap = 1;
     }, () => I().atk = 0);
+    bt("bH", () => game.fin ? game.mash() : I().hvy = 1);
+    bt("bE", () => I().spec2 = 1);
     bt("bS", () => I().spec = 1);
     bt("bD", () => I().dash = 1);
   }
+  for (const [i, f] of [["bL", () => I().heal = 1], ["bV", view], ["bU", () => I().use = 1]]) $(i).addEventListener("click", () => {
+    if (mode === "game") f();
+  });
   $("quit").addEventListener("click", () => {
     if (game.on && !game.P.dead) {
       if (Date.now() - (play.q || 0) > 3e3) {
@@ -29333,12 +29967,13 @@
       pool.begin();
       drawBug(pool, show, dt);
       pool.end();
-      game.blots.count = game.blob.count = game.chipM.count = game.webM.count = game.shotM.count = 0;
+      game.blots.count = game.blob.count = game.chipM.count = game.webM.count = game.shotM.count = game.wrapM.count = game.threadM.count = 0;
       game.wall.visible = false;
       U.t.value += dt;
       U.me.value.copy(show.pos);
       U.pb.value = S.mob === "ant" ? 1.1 : 2;
       U.cam.value.copy(mcam.position);
+      U.seg.value.copy(mcam.position);
       tramp(show.pos.x, show.pos.z, RIG[S.mob].s * 2.2 + 1, 0, 0, 1);
       trampStep(dt);
       U.sun.value.copy(SUN).transformDirection(mcam.matrixWorldInverse);
@@ -29358,8 +29993,8 @@
       return;
     }
     const u = post.f.uniforms;
-    u.red.value = fx.red;
-    u.vig.value = fx.vig;
+    u.red.value = fx.red * (1 - 0.85 * (game.fk || 0));
+    u.vig.value = fx.vig + (game.fk || 0) * 0.25;
     u.ex.value = B.ex;
     u.tint.value.setRGB(...B.tint);
   }
