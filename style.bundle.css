@@ -1298,3 +1298,128 @@ body:not(.touch) #btns button {
   font-size: 12.5px;
   width: 82px;
 }
+#plates,
+#nums {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#plates > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000a;
+  white-space: nowrap;
+}
+#plates .bar {
+  width: 64px;
+  height: 5px;
+  margin: 2px auto 0;
+  border: 0;
+  border-radius: 3px;
+  background: #0009;
+  overflow: hidden;
+}
+#plates .bar i {
+  background: #ff3b22;
+  display: block;
+  height: 100%;
+}
+#nums b {
+  position: absolute;
+  transform: translate(-50%, 0);
+  font:
+    900 25px/1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 8px #000;
+  transition: transform .8s cubic-bezier(.1, .8, .3, 1), opacity .8s .15s;
+  white-space: nowrap;
+}
+#nums b.w {
+  color: #ffd22e;
+  font-size: 36px;
+}
+#nums b.a {
+  color: #b9c2c9;
+  font-size: 19px;
+}
+#nums b.me {
+  color: #ff5a45;
+}
+#node {
+  position: absolute;
+  left: 50%;
+  top: 61%;
+  transform: translateX(-50%);
+  display: none;
+  text-align: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#node .bar {
+  width: 180px;
+  height: 9px;
+  margin: 6px auto 0;
+  border: 0;
+  border-radius: 4px;
+  background: #0009;
+  overflow: hidden;
+}
+#node .bar i {
+  display: block;
+  height: 100%;
+  background: #ffe27a;
+}
+#node kbd {
+  margin-right: 6px;
+}
+.grap #plates {
+  display: none;
+}
+#tgt em {
+  font-style: normal;
+  font-size: 13px;
+  color: #ffe9b0;
+  display: block;
+  text-shadow: 0 1px 3px #000;
+}
+#tgt em.w {
+  color: #ffd22e;
+  font-weight: 800;
+}
+.gold {
+  color: #b57800;
+}
+.mobs {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mobs > * {
+  margin: 0 !important;
+}
+@media (max-width: 600px) {
+  .mobs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+#msg {
+  top: 27% !important;
+}
+.maps span {
+  font-size: 12px !important;
+}
