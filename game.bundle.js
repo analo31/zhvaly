@@ -27059,7 +27059,7 @@
       regrow();
       trampClear();
       this.ring = mode2 === "arena" ? { r: 46 } : null;
-      const kinds = ["ant", "mantis", "scorpion", "spider"], a0 = R2() * 6.3;
+      const kinds = ["ant", "mantis", "scorpion", "spider"].sort(() => R2() - 0.5), a0 = R2() * 6.3;
       let px2, pz;
       if (mode2 === "arena") {
         px2 = cos5(a0) * 34;
@@ -27086,7 +27086,7 @@
           x = cos5(a) * r;
           z = sin5(a) * r;
         } while (t++ < 30 && (hypot2(x - P.pos.x, z - P.pos.z) < 34 || this.ag.some((b) => hypot2(b.pos.x - x, b.pos.z - z) < 18)));
-        const k = kinds[(i + (R2() * 4 | 0)) % 4], q3 = this.free(x, z, k);
+        const k = kinds[(i + 1 + kinds.indexOf(kind)) % 4], q3 = this.free(x, z, k);
         this.spawn(k, i + 1, q3[0], q3[1]);
       }
       this.buildNodes();
