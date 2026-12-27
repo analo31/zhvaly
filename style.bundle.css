@@ -1432,3 +1432,182 @@ kbd {
   order: 3;
   width: 100%;
 }
+#pickD i {
+  font: 800 17px/26px "Sofia Sans", sans-serif;
+  text-align: center;
+  color: #1d1408;
+  background: #fffd;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  line-height: 25px;
+  box-sizing: border-box;
+  text-shadow: none;
+  font-style: normal;
+}
+#pickD i.on {
+  background: #ffcf4a;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  line-height: 38px;
+  font-size: 24px;
+}
+.touch #pickD i {
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  background: #fff5;
+}
+#pickD i.lock {
+  background: #0006;
+}
+#pickC {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 3px solid #ffcf4a;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 2px #0008;
+}
+#co {
+  left: 50%;
+  top: 13%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+#coT {
+  font:
+    900 32px/1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  color: #ffcf4a;
+}
+#coA {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0;
+}
+#coA i {
+  font: 800 34px/1 system-ui, sans-serif;
+  width: 62px;
+  height: 62px;
+  margin: 0 4px;
+  border-radius: 10px;
+  background: #17150fcc;
+  border: 2px solid #fff4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-shadow: none;
+  box-sizing: border-box;
+}
+#coA small {
+  font: 800 13px/1.1 "Sofia Sans", sans-serif;
+  opacity: .8;
+}
+#coA i.on {
+  background: #ffcf4a;
+  color: #1d1408;
+  border-color: #fff;
+  transform: scale(1.14);
+}
+#coA i.ok {
+  background: #4f7a2c;
+  opacity: .75;
+}
+#coB {
+  width: 240px;
+  height: 7px;
+  margin: 0 auto;
+}
+#coB i {
+  background: #fff;
+}
+#co.bad #coA {
+  animation: shk .28s;
+}
+@keyframes shk {
+  25% {
+    transform: translateX(-9px);
+  }
+  75% {
+    transform: translateX(9px);
+  }
+}
+#coP {
+  display: none;
+}
+.touch #coP {
+  display: block;
+  position: fixed;
+  right: 18px;
+  bottom: 14px;
+  width: 196px;
+  height: 196px;
+  text-shadow: none;
+}
+.rot #coP {
+  position: absolute;
+}
+.touch #co {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  pointer-events: none;
+  padding-top: 6%;
+  box-sizing: border-box;
+}
+.touch #coP {
+  position: absolute;
+  pointer-events: auto;
+}
+#coP button {
+  position: absolute;
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+  background: #17150fcc;
+  border: 2px solid #fff6;
+  color: #fff;
+  font: 800 32px/1 system-ui, sans-serif;
+}
+#coP button:active {
+  background: #ffcf4a;
+  color: #000;
+}
+#coP [data-d="0"] {
+  left: 65px;
+  top: 0;
+}
+#coP [data-d="1"] {
+  right: 0;
+  top: 65px;
+}
+#coP [data-d="2"] {
+  left: 65px;
+  bottom: 0;
+}
+#coP [data-d="3"] {
+  left: 0;
+  top: 65px;
+}
+.touch #coA i {
+  width: 48px;
+  height: 48px;
+  font-size: 27px;
+}
+.tearing #btns,
+.tearing #stick,
+.aiming.tearing #quit {
+  visibility: hidden;
+}
