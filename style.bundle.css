@@ -1611,3 +1611,127 @@ kbd {
 .aiming.tearing #quit {
   visibility: hidden;
 }
+#st {
+  height: 7px;
+  margin-top: 4px;
+}
+#hp #st i {
+  background: #f2c230;
+}
+#hp #st.ex i {
+  background: #8d8468;
+}
+#hp.tired #st {
+  animation: shk .28s 2;
+}
+#plates .bar.s {
+  height: 3px;
+  margin-top: 2px;
+}
+#plates .bar.s i {
+  background: #f2c230;
+}
+#cbn {
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#cbn b {
+  display: block;
+  font:
+    900 54px/1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  color: #ffcf4a;
+}
+#cbn span {
+  font-size: 16px;
+}
+#cbn.on {
+  animation: cbn 1.25s;
+}
+@keyframes cbn {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#btns [data-nx=nx],
+#btns [data-nx=nx2] {
+  box-shadow: 0 0 0 3px #f2c230;
+}
+#btns [data-nx=nx2] {
+  animation: pul .3s infinite alternate;
+}
+#bag > div {
+  position: relative;
+}
+#bag em,
+.slot em {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font: 800 11px/1 "Sofia Sans", sans-serif;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+.slot {
+  position: relative;
+}
+.slot em {
+  font-size: 15px;
+  right: 4px;
+  bottom: 3px;
+}
+.touch #bag em {
+  font-size: 9px;
+}
+.cbl > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  align-items: center;
+  margin: 0 0 10px;
+  text-align: left;
+}
+.cbl b {
+  font-size: 17px;
+}
+.cbl small {
+  grid-column: 1/-1;
+  font-size: 14px;
+  opacity: .8;
+}
+.cbl .ks {
+  text-align: right;
+  font-weight: 700;
+  font-size: 14px;
+}
+#modal h3 {
+  margin: 14px 0 8px;
+  text-align: left;
+}
+.cut #cbn,
+.aiming #cbn {
+  visibility: hidden;
+}
+#modal .go {
+  position: -webkit-sticky;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
