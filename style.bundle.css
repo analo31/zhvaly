@@ -1837,3 +1837,56 @@ kbd {
 #gore {
   filter: saturate(.75) brightness(.42);
 }
+.touch #btns #bH,
+.touch #btns #bE,
+.touch #btns #bL,
+.touch #btns #bV {
+  display: none;
+}
+.touch #btns #bA {
+  width: 112px;
+  height: 112px;
+  right: 4px;
+  bottom: 4px;
+  font-size: 18px;
+}
+.touch #btns #bD {
+  width: 82px;
+  height: 82px;
+  right: 126px;
+  bottom: 6px;
+  font-size: 14px;
+}
+.touch #btns #bS {
+  width: 82px;
+  height: 82px;
+  right: 92px;
+  bottom: 98px;
+  font-size: 14px;
+}
+.touch .aiming #btns,
+.touch .aiming #stick {
+  visibility: visible;
+}
+.touch .aiming #bD,
+.touch .aiming #bS {
+  visibility: hidden;
+}
+.drag #coT {
+  font-size: 26px;
+}
+.touch .drag #coT {
+  font-size: 22px;
+}
+.modes {
+  flex-wrap: wrap;
+}
+#gore {
+  display: none;
+}
+.modes {
+  grid-template-columns: repeat(3, 1fr);
+}
+.sm .modes b {
+  font-size: 15px;
+}
