@@ -19481,29 +19481,29 @@
     }
   };
   var PolyhedronGeometry = class _PolyhedronGeometry extends BufferGeometry {
-    constructor(vertices = [], indices = [], radius = 1, detail = 0) {
+    constructor(vertices = [], indices = [], radius = 1, detail2 = 0) {
       super();
       this.type = "PolyhedronGeometry";
       this.parameters = {
         vertices,
         indices,
         radius,
-        detail
+        detail: detail2
       };
       const vertexBuffer = [];
       const uvBuffer = [];
-      subdivide(detail);
+      subdivide(detail2);
       applyRadius(radius);
       generateUVs();
       this.setAttribute("position", new Float32BufferAttribute(vertexBuffer, 3));
       this.setAttribute("normal", new Float32BufferAttribute(vertexBuffer.slice(), 3));
       this.setAttribute("uv", new Float32BufferAttribute(uvBuffer, 2));
-      if (detail === 0) {
+      if (detail2 === 0) {
         this.computeVertexNormals();
       } else {
         this.normalizeNormals();
       }
-      function subdivide(detail2) {
+      function subdivide(detail3) {
         const a = new Vector3();
         const b = new Vector3();
         const c = new Vector3();
@@ -19511,11 +19511,11 @@
           getVertexByIndex(indices[i + 0], a);
           getVertexByIndex(indices[i + 1], b);
           getVertexByIndex(indices[i + 2], c);
-          subdivideFace(a, b, c, detail2);
+          subdivideFace(a, b, c, detail3);
         }
       }
-      function subdivideFace(a, b, c, detail2) {
-        const cols = detail2 + 1;
+      function subdivideFace(a, b, c, detail3) {
+        const cols = detail3 + 1;
         const v = [];
         for (let i = 0; i <= cols; i++) {
           v[i] = [];
@@ -19640,7 +19640,7 @@
     }
   };
   var IcosahedronGeometry = class _IcosahedronGeometry extends PolyhedronGeometry {
-    constructor(radius = 1, detail = 0) {
+    constructor(radius = 1, detail2 = 0) {
       const t = (1 + Math.sqrt(5)) / 2;
       const vertices = [
         -1,
@@ -19742,11 +19742,11 @@
         8,
         1
       ];
-      super(vertices, indices, radius, detail);
+      super(vertices, indices, radius, detail2);
       this.type = "IcosahedronGeometry";
       this.parameters = {
         radius,
-        detail
+        detail: detail2
       };
     }
     static fromJSON(data) {
@@ -25108,10 +25108,55 @@
     }
     return mk(P2, C, U3, I2);
   }
+  function grainTex() {
+    const N = 256, D2 = new Uint8Array(N * N * 4), h = (a, b, s) => {
+      const v = sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453;
+      return v - Math.floor(v);
+    }, vn = (x, y, p, s) => {
+      const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), q3 = (m, n) => h((m % p + p) % p, (n % p + p) % p, s);
+      return (q3(i, j) * (1 - a) + q3(i + 1, j) * a) * (1 - b) + (q3(i, j + 1) * (1 - a) + q3(i + 1, j + 1) * a) * b;
+    }, fb = (x, y, p, s) => {
+      let r = 0, k = 0.5;
+      for (let o2 = 0; o2 < 5; o2++) {
+        r += k * vn(x * p, y * p, p, s + o2);
+        p *= 2;
+        k *= 0.5;
+      }
+      return r;
+    }, vo = (x, y, p, s) => {
+      x *= p;
+      y *= p;
+      const i = Math.floor(x), j = Math.floor(y);
+      let a = 9, b = 9;
+      for (let m = -1; m < 2; m++) for (let n = -1; n < 2; n++) {
+        const I2 = ((i + m) % p + p) % p, J = ((j + n) % p + p) % p, d = hypot(i + m + h(I2, J, s) - x, j + n + h(I2, J, s + 5) - y);
+        if (d < a) {
+          b = a;
+          a = d;
+        } else if (d < b) b = d;
+      }
+      return b - a;
+    };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = i / N, y = j / N, k = (j * N + i) * 4;
+      D2[k] = 255 * min(1, fb(x, y, 6, 1) * 1.05);
+      D2[k + 1] = 255 * min(1, max(0, min(vo(x, y, 7, 3) * 3.2, 0.35 + vo(x, y, 22, 9) * 1.7)));
+      D2[k + 2] = 255 * min(1, max(0, (fb(x, y, 3, 20) - 0.28) * 2.1));
+      D2[k + 3] = 255;
+    }
+    const t = new DataTexture(D2, N, N);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.magFilter = LinearFilter;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
 
   // mats.js
   var U = { o2: { value: 0 }, skyT: { value: null }, fogA: { value: new Color() }, dap: { value: null }, t: { value: 0 }, me: { value: new Vector3(0, -99, 0) }, cam: { value: new Vector3() }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color(1, 1, 1) }, fade: { value: 0 }, tr: { value: null }, far: { value: 58 }, pb: { value: 1 }, seg: { value: new Vector3() }, fogC: { value: new Color(1, 0.8, 0.5) }, dens: 1, giG: { value: null }, giP: { value: null }, giC: { value: new Color(0.5, 0.4, 0.28) } };
-  ShaderChunk.opaque_fragment = "#ifdef STANDARD\n{ float L0=max(dot(outgoingLight,vec3(.3,.59,.11)),1e-4); float s0=log2(L0*9.+1.)*2.1; float f0=floor(s0); float L1=(exp2((f0+smoothstep(.3,.7,s0-f0))/2.1)-1.)/9.; outgoingLight*=mix(1.,L1/L0,.14); }\n#endif\n" + ShaderChunk.opaque_fragment;
+  ShaderChunk.opaque_fragment = "#ifdef STANDARD\n{ float L0=max(dot(outgoingLight,vec3(.3,.59,.11)),1e-4); float s0=log2(L0*9.+1.)*2.1; float f0=floor(s0); float L1=(exp2((f0+smoothstep(.3,.7,s0-f0))/2.1)-1.)/9.; }\n#endif\n" + ShaderChunk.opaque_fragment;
   ShaderChunk.lights_pars_begin = "#ifdef GI\nuniform sampler2D giG,giP,dapT; uniform vec3 giC;\nfloat dapK(vec3 wp,vec3 s){ vec2 u=wp.xz-s.xz*(wp.y/max(s.y,.2)); float a=texture2D(dapT,u*.021).r*.62+texture2D(dapT,u.yx*.0093+.31).r*.75; return .2+1.05*smoothstep(.18,.62,a); }\nvec2 giL(vec2 u,float l){ vec2 q=clamp(u,vec2(.0062),vec2(.9938)); return texture2D(giP,(q+vec2(mod(l,2.),floor(l*.5+.01)))*.5).rg; }\nvec2 giAt(vec3 wp){ vec2 u=(wp.xz+82.)/164.; vec3 g0=texture2D(giG,u).rgb; float a=max(wp.y-(g0.b*24.-9.),0.); vec2 r; if(a<1.2) r=mix(g0.rg,giL(u,0.),a/1.2); else if(a<3.2) r=mix(giL(u,0.),giL(u,1.),(a-1.2)/2.); else if(a<7.) r=mix(giL(u,1.),giL(u,2.),(a-3.2)/3.8); else r=mix(giL(u,2.),giL(u,3.),min((a-7.)/7.,1.)); return mix(r,vec2(1.,.25),smoothstep(14.,22.,a)); }\n#endif\n" + ShaderChunk.lights_pars_begin;
   ShaderChunk.lights_fragment_end = "#ifdef GI\n{ vec3 gwp=cameraPosition-vViewPosition*mat3(viewMatrix); vec3 gwn=geometryNormal*mat3(viewMatrix); vec2 gv=giAt(gwp+gwn*.25); float gs=gv.x*gv.x*(1.6-.6*gv.x);\n#if defined( RE_IndirectDiffuse )\n irradiance*=gs; irradiance+=giC*gv.y*(.72-.42*gwn.y);\n#endif\n#if defined( RE_IndirectSpecular )\n iblIrradiance*=gs; radiance*=gs;\n#endif\n}\n#endif\n" + ShaderChunk.lights_fragment_end;
   {
@@ -25192,7 +25237,19 @@
     m.customProgramCacheKey = () => "fol10" + (wind ? 1 : 0) + (stiff ? 1 : 0);
     return m;
   }
+  var GR = null;
+  var TRI = "uniform sampler2D grT; varying vec3 vLp,vLn; vec3 triG(vec3 p,vec3 n){ vec3 w=pow(abs(n),vec3(4.)); w/=w.x+w.y+w.z+1e-4; return texture2D(grT,p.yz).rgb*w.x+texture2D(grT,p.xz).rgb*w.y+texture2D(grT,p.xy).rgb*w.z; }\nvec3 bumpG(vec3 N,vec3 vp,float h,float k){ vec3 sx=dFdx(vp),sy=dFdy(vp); vec3 r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*N-k*g+N*1e-9); }";
+  var detail = (s, color, rough, bump) => {
+    s.uniforms.grT = GR;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp,vLn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp=position; vLn=normal;");
+    let f = s.fragmentShader;
+    f = f.replace("#include <common>", "#include <common>\n" + TRI).replace("#include <color_fragment>", "#include <color_fragment>\n" + color).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + rough);
+    if (bump) f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + bump);
+    s.fragmentShader = f;
+  };
+  var CHIT = ["vec3 nL=normalize(vLn+1e-4); vec3 gA=triG(vLp*.55,nL), gB=triG(vLp*2.9+.3,nL); float por=gB.g; float hgt=gA.r*.7+por*.16+gB.r*.5; vec3 bas=diffuseColor.rgb; float lm=dot(bas,vec3(.3,.6,.1)); diffuseColor.rgb=mix(vec3(lm),bas,.92)*mix(.42,1.28,smoothstep(.15,.85,gA.r*.55+gB.r*.45))*mix(.86,1.04,por); float dst=smoothstep(.45,.95,gA.b)*smoothstep(-.3,.8,nL.y+.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.105,.065),dst*.42);", "roughnessFactor=clamp(roughnessFactor*mix(.55,1.5,gB.r)+dst*.35,.13,1.);", "normal=bumpG(normal,-vViewPosition,hgt,.011);"];
   function buildMats() {
+    GR = { value: grainTex() };
     const M2 = {};
     M2.rock = std({ map: T.rock, normalMap: T.rock_n, normalScale: nv(0.7), roughness: 0.85, color: 16777215 });
     M2.bark = std({ map: T.bark, normalMap: T.bark_n, normalScale: nv(0.6), roughness: 0.9 });
@@ -25212,6 +25269,7 @@
     U.dap.value = dapTex();
     M2.dleaf = std({ normalMap: T.leaf_n, normalScale: nv(0.35), roughness: 0.5, envMapIntensity: 0.7 });
     M2.dleaf.onBeforeCompile = (s) => {
+      detail(s, "vec2 lp=vLp.xz; float rl=length(lp); vec3 g1=texture2D(grT,lp*.62+.2).rgb, g2=texture2D(grT,lp*2.3).rgb; float inr=smoothstep(.1,.32,rl); if(rl>.3&&g1.b*.8+g2.b*.3>1.02) discard; float net=min(g1.g*1.3,1.)*mix(.75,1.,min(g2.g*1.4,1.)); diffuseColor.rgb*=mix(1.5,.92,net); diffuseColor.rgb*=mix(.62,1.22,g1.r); vec3 dead=vec3(.105,.062,.034); diffuseColor.rgb=mix(diffuseColor.rgb,dead,clamp(smoothstep(.5,1.,g1.b)*.75+smoothstep(.62,.95,rl+(g2.r-.5)*.3)*.55,0.,.9)); diffuseColor.rgb*=1.-.75*smoothstep(.72,.86,g2.b)*step(.45,g2.r);", "roughnessFactor=mix(.45,.85,g1.r);", "normal=bumpG(normal,-vViewPosition,(1.-net)*.6+g1.r*.6,.05);");
       s.uniforms.uSun = U.sun;
       s.uniforms.uSunC = U.sunC;
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uSun,uSunC;").replace("#include <opaque_fragment>", BACK.replace("*vTr", "*1.8"));
@@ -25233,9 +25291,13 @@
     mic.needsUpdate = true;
     M2.bug = std({ roughness: 0.3, normalMap: mic, normalScale: nv(0.35), envMapIntensity: 1.7 });
     M2.bug.onBeforeCompile = (s) => {
-      s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.5); outgoingLight+=fr*(diffuseColor.rgb*1.1+vec3(.10,.11,.13));\n#include <opaque_fragment>");
+      detail(s, ...CHIT);
+      s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.5); outgoingLight+=fr*(diffuseColor.rgb*.9+vec3(.035,.038,.045));\n#include <opaque_fragment>");
     };
-    M2.feel = std({ roughness: 0.36, normalMap: mic, normalScale: nv(0.5), envMapIntensity: 0.8 });
+    M2.feel = std({ roughness: 0.4, normalMap: mic, normalScale: nv(0.5), envMapIntensity: 0.8 });
+    M2.feel.onBeforeCompile = (s) => detail(s, CHIT[0].replace("vLp*.55", "vLp*4.").replace("vLp*2.1", "vLp*13."), CHIT[1], CHIT[2].replace(".011", ".0015"));
+    M2.gloss.onBeforeCompile = (s) => detail(s, CHIT[0], CHIT[1], CHIT[2]);
+    M2.smooth.onBeforeCompile = (s) => detail(s, "vec3 nL=normalize(vLn+1e-4); vec3 gA=triG(vLp*.31,nL), gB=triG(vLp*1.3+.3,nL); diffuseColor.rgb*=mix(.6,1.25,gA.r*.6+gB.r*.4)*mix(.85,1.05,gB.g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.1,.06),smoothstep(.55,.95,gA.b)*.35);", "roughnessFactor=clamp(roughnessFactor*mix(.8,1.5,gB.r),.1,1.);", "normal=bumpG(normal,-vViewPosition,gA.r*.7+gB.r*.3,.03);");
     M2.meat = std({ roughness: 0.13, normalMap: mic, normalScale: nv(0.9), envMapIntensity: 1.5 });
     M2.line = new MeshBasicMaterial({ side: BackSide, fog: false });
     M2.line.onBeforeCompile = (s) => {
@@ -25665,7 +25727,7 @@
     meadow: { n: "\u0417\u0430\u0431\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0441\u0430\u0434", d: "", sky: ["#5f8fe0", "#e8f0ff"], th: "#5d6b34", env: "meadow", ei: 1, sunD: [0.627, 46], sun: 16774368, sunI: 5.3, fog: 11123136, fogC: 15919312, fd: 58e-4, dome: 0.52, ex: 0.8, tint: [1, 1, 1], hues: [[0.055, 0.17, 0.02], [0.095, 0.2, 0.03], [0.25, 0.2, 0.055]], dens: 0.2, trees: 26 },
     scan: { n: "\u0422\u0432\u043E\u0439 \u0441\u043A\u0430\u043D", d: "\u0421\u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0440\u0443\u0439 \u043B\u044E\u0431\u043E\u0435 \u043C\u0435\u0441\u0442\u043E, \u0438 \u043E\u043D\u043E \u0441\u0442\u0430\u043D\u0435\u0442 \u043A\u0430\u0440\u0442\u043E\u0439.", sky: ["#c8b496", "#eee0c8"], th: "#a87b4c", env: "room", ei: 0.8, sunD: [0.4, 42], sun: 16769716, sunI: 4.2, fog: 13351839, fogC: 16768160, fd: 55e-4, dome: 0.75, ex: 0.88, tint: [1, 1, 0.98], hues: [[0.16, 0.21, 0.06], [0.2, 0.22, 0.07], [0.3, 0.25, 0.1]], dens: 0.3 }
   };
-  var PT = { fern: [0.19, 0.22, 0.09], straw: [0.25, 0.25, 0.13], daisy: [0.34, 0.33, 0.31], bell: [0.3, 0.3, 0.3], dandy: [0.33, 0.32, 0.29] };
+  var PT = { fern: [0.19, 0.22, 0.09], straw: [0.25, 0.25, 0.13], daisy: [0.34, 0.33, 0.31], bell: [0.17, 0.15, 0.16], dandy: [0.33, 0.32, 0.29] };
   var PLACES = {
     glade: [["log", -31, 17, 14, 0.6], ["rocks", 30, -26, 12, 0.4], ["mush", -26, -30, 12, 0.4], ["cones", 28, 26, 9, 0.3], ["bell", 50, 0, 10, 0.3], ["daisy", -54, -4, 11, 0.3], ["straw", 2, 52, 12, 0.4], ["can", 4, -58, 12, 0.5]],
     forest: [["stump", 0, 0, 25, 1], ["log", 40, -16, 15, 0.6], ["mush", -36, -16, 17, 0.5], ["fern", -34, 30, 17, 0.4], ["straw", -2, 47, 14, 0.5], ["pond", 36, 34, 17, 0.45], ["can", 4, -50, 14, 0.6], ["cones", 64, 8, 11, 0.3], ["rocks", -66, 2, 11, 0.35]],
@@ -25809,6 +25871,10 @@
       return [k, k, k];
     }, W1 = [1, 1, 1], nodes = [];
     if (!props.needle) {
+      for (const n in props) if (/beetle/.test(n)) {
+        const c3 = props[n].attributes.color;
+        if (c3) for (let i = 0; i < c3.count; i++) c3.setXYZ(i, c3.getX(i) * 0.5 + 0.01, c3.getY(i) * 0.34, c3.getZ(i) * 0.3);
+      }
       props.pot = potGeo(vn);
       for (const k in PT) if (props[k]) props[k].userData.mat = "plant";
       const c = new CylinderGeometry(0.04, 0.022, 2.4, 5).rotateZ(PI2 / 2);
@@ -26953,7 +27019,7 @@
       this.h2 = new WebGLRenderTarget(4, 4, ho);
       this.cp = mk2({ t: { value: null }, p: { value: new Vector2() } }, "varying vec2 v;uniform sampler2D t;uniform vec2 p;void main(){vec3 s=vec3(0.);for(int i=0;i<2;i++)for(int j=0;j<2;j++){vec3 q=texture2D(t,v+(vec2(float(i),float(j))*2.-1.)*p).rgb;if(q.r>=0.&&q.r<2.&&q.g>=0.&&q.g<2.&&q.b>=0.&&q.b<2.)s+=q;}gl_FragColor=vec4(s*.25,1.);}");
       this.ry = mk2({ t: { value: null }, d: { value: null }, s: { value: new Vector2() }, k: { value: 1 }, st: { value: 0 } }, "varying vec2 v;uniform sampler2D t,d;uniform vec2 s;uniform float k,st;void main(){vec2 D=(s-v)*k/12.;float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 a=vec3(0.);float w=0.;for(int i=0;i<12;i++){vec2 u=v+D*(float(i)+n);float q=1.-float(i)/13.;if(st<.5){float z=texture2D(d,u).x;vec3 c=min(texture2D(t,u).rgb,vec3(.8));float g=smoothstep(.9994,.99975,z)*smoothstep(1.1,.1,distance(u,s));a+=c*g*q;}else a+=texture2D(t,u).rgb*q;w+=q;}gl_FragColor=vec4(max(a/w,0.),1.);}");
-      this.f = new ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: { KUWA: 1 }, uniforms: { t: { value: null }, d: { value: null }, p: { value: new Vector2() }, vig: { value: 0 }, red: { value: 0 }, ex: { value: 1 }, asp: { value: 1 }, nf: { value: new Vector2(0.06, 900) }, b: { value: null }, h: { value: null }, o: { value: null }, aoK: { value: 1 }, dof: { value: new Vector3(26, 100, 0.7) }, glow: { value: 0.3 }, nd: { value: 0 }, ry: { value: null }, yk: { value: 0 }, tint: { value: new Color(1, 1, 1) } }, vertexShader: V2, fragmentShader: "varying vec2 v;uniform sampler2D t,d,b,h,o,ry;uniform float nd,yk;uniform float aoK;uniform vec3 dof;uniform float glow;uniform vec2 p,nf;uniform float vig,red,ex,asp;uniform vec3 tint;\n      vec3 un(vec3 c){float m=max(c.r,max(c.g,c.b));return c/max(1.-m,.03);}\n      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\n      float ld(vec2 u){float z=texture2D(d,u).x*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x));}\n      void sec(vec2 a,vec2 b,inout vec3 bc,inout float bv){vec3 m=vec3(0.),s=vec3(0.);for(int i=0;i<3;i++)for(int j=0;j<3;j++){vec3 c=texture2D(t,v+(a*float(i)+b*float(j))*1.25).rgb;m+=c;s+=c*c;}m/=9.;s=abs(s/9.-m*m);float q=(s.r+s.g+s.b)/(dot(m,m)+.02);float w=1./(1e-3+q*q*60.);bc+=m*w;bv+=w;}\n      void main(){vec3 c;float z=ld(v);\n      #ifdef KUWA\n      vec3 bc=vec3(0.);float bv=0.;vec2 x=vec2(p.x,0.),y=vec2(0.,p.y);sec(x,y,bc,bv);sec(-x,y,bc,bv);sec(x,-y,bc,bv);sec(-x,-y,bc,bv);c=mix(texture2D(t,v).rgb,bc/bv,.4);\n      #else\n      c=texture2D(t,v).rgb;\n      #endif\n      c=mix(c,texture2D(h,v).rgb,smoothstep(dof.x,dof.y,z)*dof.z);if(nd>.5){vec2 q=vec2(p.x,p.y)*5.;float zn=min(min(ld(v+q),ld(v-q)),min(ld(v+vec2(q.x,-q.y)),ld(v+vec2(-q.x,q.y))));zn=.5*(min(zn,z)+z);c=mix(c,texture2D(h,v).rgb,smoothstep(1.15,.5,min(zn,z))*.6);}\n      float w=1.15;float l=ld(v-vec2(p.x*w,0.)),r=ld(v+vec2(p.x*w,0.)),u=ld(v+vec2(0.,p.y*w)),bb=ld(v-vec2(0.,p.y*w));float e=max(max(l+r-2.*z,u+bb-2.*z),0.)/z;float ln=smoothstep(.05,.2,e)*(1.-smoothstep(5.,16.,z))*.45;\n      c=un(c);vec2 ao=mix(vec2(1.),texture2D(o,v).rg,aoK);float lm=dot(c,vec3(.3,.6,.1));c*=mix(vec3(1.),mix(vec3(.2,.17,.15),vec3(1.),ao.x),1.-.45*smoothstep(.5,2.,lm));c*=mix(vec3(.42,.42,.48),vec3(1.),ao.y);c+=texture2D(b,v).rgb*glow+texture2D(ry,v).rgb*yk*vec3(1.,.86,.62);c*=ex*tint;float l0=max(dot(c,vec3(.25,.6,.15)),1e-4);vec3 c1=aces(c),c2=c*(aces(vec3(l0)).r/l0);c=mix(c1,min(c2,vec3(1.)),.55);c=mix(c,vec3(.085,.06,.045),ln);float g=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(g),c,.98),0.);c=mix(c,c*c*(3.-2.*c),.42);c=mix(c*vec3(.96,1.,1.07),c*vec3(1.015,1.,.975),smoothstep(.1,.7,g));vec2 dd=(v-.5)*vec2(min(asp,1.6),1.);float r2=dot(dd,dd);c*=1.-smoothstep(.15,.85,r2)*min(.45,.12+vig);c=mix(c,vec3(.34,.02,.015)*(g+.35),red*smoothstep(.04,.42,r2));gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}" });
+      this.f = new ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, defines: {}, uniforms: { t: { value: null }, d: { value: null }, p: { value: new Vector2() }, vig: { value: 0 }, red: { value: 0 }, ex: { value: 1 }, asp: { value: 1 }, nf: { value: new Vector2(0.06, 900) }, b: { value: null }, h: { value: null }, o: { value: null }, aoK: { value: 1 }, dof: { value: new Vector3(26, 100, 0.7) }, glow: { value: 0.3 }, nd: { value: 0 }, gt: { value: 0 }, ry: { value: null }, yk: { value: 0 }, tint: { value: new Color(1, 1, 1) } }, vertexShader: V2, fragmentShader: "varying vec2 v;uniform sampler2D t,d,b,h,o,ry;uniform float nd,yk,gt;uniform float aoK;uniform vec3 dof;uniform float glow;uniform vec2 p,nf;uniform float vig,red,ex,asp;uniform vec3 tint;\n      vec3 un(vec3 c){float m=max(c.r,max(c.g,c.b));return c/max(1.-m,.03);}\n      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}\n      float ld(vec2 u){float z=texture2D(d,u).x*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x));}\n      void sec(vec2 a,vec2 b,inout vec3 bc,inout float bv){vec3 m=vec3(0.),s=vec3(0.);for(int i=0;i<3;i++)for(int j=0;j<3;j++){vec3 c=texture2D(t,v+(a*float(i)+b*float(j))*1.25).rgb;m+=c;s+=c*c;}m/=9.;s=abs(s/9.-m*m);float q=(s.r+s.g+s.b)/(dot(m,m)+.02);float w=1./(1e-3+q*q*60.);bc+=m*w;bv+=w;}\n      void main(){vec3 c;float z=ld(v);\n      #ifdef KUWA\n      vec3 bc=vec3(0.);float bv=0.;vec2 x=vec2(p.x,0.),y=vec2(0.,p.y);sec(x,y,bc,bv);sec(-x,y,bc,bv);sec(x,-y,bc,bv);sec(-x,-y,bc,bv);c=mix(texture2D(t,v).rgb,bc/bv,.4);\n      #else\n      c=texture2D(t,v).rgb;\n      #endif\n      c=mix(c,texture2D(h,v).rgb,smoothstep(dof.x,dof.y,z)*dof.z);if(nd>.5){vec2 q=vec2(p.x,p.y)*5.;float zn=min(min(ld(v+q),ld(v-q)),min(ld(v+vec2(q.x,-q.y)),ld(v+vec2(-q.x,q.y))));zn=.5*(min(zn,z)+z);c=mix(c,texture2D(h,v).rgb,smoothstep(1.15,.5,min(zn,z))*.6);}\n      float w=1.15;float l=ld(v-vec2(p.x*w,0.)),r=ld(v+vec2(p.x*w,0.)),u=ld(v+vec2(0.,p.y*w)),bb=ld(v-vec2(0.,p.y*w));float e=max(max(l+r-2.*z,u+bb-2.*z),0.)/z;float ln=smoothstep(.05,.2,e)*0.;\n      c=un(c);vec2 ao=mix(vec2(1.),texture2D(o,v).rg,aoK);float lm=dot(c,vec3(.3,.6,.1));c*=mix(vec3(1.),mix(vec3(.2,.17,.15),vec3(1.),ao.x),1.-.45*smoothstep(.5,2.,lm));c*=mix(vec3(.42,.42,.48),vec3(1.),ao.y);c+=texture2D(b,v).rgb*glow+texture2D(ry,v).rgb*yk*vec3(1.,.86,.62);c*=ex*tint;float l0=max(dot(c,vec3(.25,.6,.15)),1e-4);vec3 c1=aces(c),c2=c*(aces(vec3(l0)).r/l0);c=mix(c1,min(c2,vec3(1.)),.55);c=mix(c,vec3(.085,.06,.045),ln);float g=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(g),c,.98),0.);c=mix(c,c*c*(3.-2.*c),.42);c=mix(c*vec3(.96,1.,1.07),c*vec3(1.015,1.,.975),smoothstep(.1,.7,g));vec2 dd=(v-.5)*vec2(min(asp,1.6),1.);float r2=dot(dd,dd);c*=1.-smoothstep(.15,.85,r2)*min(.45,.12+vig);c=mix(c,vec3(.34,.02,.015)*(g+.35),red*smoothstep(.04,.42,r2));float gn=fract(sin(dot(floor(gl_FragCoord.xy*.8)+gt,vec2(12.9898,78.233)))*43758.5453)-.5;c=pow(c,vec3(1./2.2));c+=gn*.035*(1.-.6*g);gl_FragColor=vec4(c,1.);}" });
     }
     noao() {
       this.aoOn = 0;
@@ -27025,6 +27091,7 @@
         this.bl.uniforms.d.value.set(0, k / 180);
         ps(this.bl, this.h1);
       }
+      u.gt.value = (u.gt.value + 7.31) % 97;
       u.h.value = this.h1.texture;
       {
         const S2 = this.sp.copy(U.sun.value), f = -S2.z;
@@ -27925,8 +27992,8 @@
       scene.add(this.sun, this.sun.target, this.hemi = new HemisphereLight(14869728, 9073752, 0.55));
       this.sun.castShadow = !old;
       const s = this.sun.shadow, big = innerWidth > 900;
-      s.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024);
-      Object.assign(s.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 170 });
+      s.mapSize.set(big ? 2048 : 1536, big ? 2048 : 1536);
+      Object.assign(s.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 170 });
       s.bias = -8e-4;
       s.normalBias = 0.05;
       s.radius = 2.5;
@@ -28022,7 +28089,7 @@
       {
         const bg = new CylinderGeometry(0.28, 0.4, 8, 12, 1, true);
         bg.translate(0, 4, 0);
-        this.beamM = im(30, new ShaderMaterial({ transparent: true, depthWrite: false, side: 2, uniforms: { uT: U.t }, vertexShader: "varying vec2 u;varying float f;void main(){u=uv;vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);f=abs(dot(n,normalize(-p.xyz)));gl_Position=projectionMatrix*p;}", fragmentShader: "varying vec2 u;varying float f;uniform float uT;void main(){float a=pow(clamp(1.-u.y,0.,1.),1.8)*f*f*(.75+.25*sin(uT*4.-u.y*9.));gl_FragColor=vec4(.2,.62,.16,min(a*.8,.75)*smoothstep(2.5,9.,1./gl_FragCoord.w));}" }), bg);
+        this.beamM = im(30, new ShaderMaterial({ transparent: true, depthWrite: false, side: 2, uniforms: { uT: U.t }, vertexShader: "varying vec2 u;varying float f;void main(){u=uv;vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);f=abs(dot(n,normalize(-p.xyz)));gl_Position=projectionMatrix*p;}", fragmentShader: "varying vec2 u;varying float f;uniform float uT;void main(){float a=pow(clamp(1.-u.y,0.,1.),1.8)*f*f*(.75+.25*sin(uT*4.-u.y*9.));gl_FragColor=vec4(.42,.5,.2,min(a*.32,.3)*smoothstep(2.5,9.,1./gl_FragCoord.w));}" }), bg);
         this.beamM.renderOrder = 6;
       }
       this.slashes = Array.from({ length: 12 }, () => {
@@ -28700,22 +28767,29 @@
       a.wind = m.wind;
       a.act = 1;
       a.actT = 0.3;
+      a.tele = 0;
       if (a.kind === "scorpion") a.body.side = -(a.body.side || 1);
       const b = this.aimFoe(a, m.reach + 2.4, 1.15, a.player ? this.cf : null);
       a.lock = null;
+      if (b && b.player && this.live) {
+        a.wind = a.tele = { ant: 0.3, mantis: 0.42, scorpion: 0.5, spider: 0.42 }[a.kind] * (1.12 - a.aggr * 0.2);
+        a.cd = max4(a.cd, a.tele + 0.3);
+        if (a.pos.distanceTo(b.pos) < 14) sfx.chit(1.1, a.kind, a.pos);
+      }
       if (b) {
         a.lock = b;
-        a.lockT = 0.32;
+        a.lockT = 0.32 + (a.tele || 0);
         t1.subVectors(b.pos, a.pos).setY(0);
         const d = t1.length() - this.bodyR(b) * 0.8 - m.reach * 0.5;
         t1.normalize();
-        if (a.gr && d > 0) a.vel.addScaledVector(t1, min4(d * 9, 13));
+        if (a.gr && d > 0) a.vel.addScaledVector(t1, min4(d * 9, 13) * (a.tele ? 0.35 : 1));
       } else if (a.gr) a.vel.addScaledVector(a.fwd, 4);
       if (a.player) sfx.whoosh(a.w * 0.1 + 0.5);
     }
     // куда придётся удар: игрок выбирает взглядом, бот берёт ближнее, а умелый ищет слабое место
     land(a) {
       const m = a.m, po = a.pounce;
+      if (a.tele && this.P.lock !== a) a.vel.addScaledVector(a.fwd, a.gr ? 6 : 0);
       a.pounce = false;
       const re = m.reach + (po ? 1.2 : 0), arc = po ? 1.5 : m.arc;
       this.slash(a, re, arc, po);
@@ -28975,6 +29049,11 @@
       a.cd = max4(a.cd, 0.5);
       a.loud = 1;
       a.windH = 0.26;
+      a.tele = 0;
+      if (b && b.player && this.live) {
+        a.windH = a.tele = 0.5;
+        sfx.hiss(1, a.kind, a.pos);
+      }
       a.act = 1;
       a.want = id ? { b, id } : null;
       if (b) {
@@ -28983,8 +29062,12 @@
         t1.subVectors(b.pos, a.pos).setY(0);
         const d = t1.length() - this.bodyR(b) * 0.8 - a.m.reach * 0.4;
         t1.normalize();
-        if (a.gr) a.vel.addScaledVector(t1, cl2(d * 8, 0, id ? 26 : 15));
-        if (id) b.stun = max4(b.stun, 0.4);
+        if (a.gr) a.vel.addScaledVector(t1, cl2(d * 8, 0, id ? 30 : 15) * (a.tele ? 0.4 : 1));
+        if (id) {
+          b.stun = max4(b.stun, 0.6);
+          b.vel.multiplyScalar(0.2);
+          b.wind = b.windH = 0;
+        }
       } else if (a.gr) a.vel.addScaledVector(a.fwd, 7);
       if (a.player) sfx.whoosh(1.2);
     }
@@ -29014,6 +29097,17 @@
         k.list.filter((l) => !l.lock).sort((a, b3) => a.x - b3.x).forEach((l, i) => k.nm[l.id] = i + 1);
         k.mx = 0;
         k.my = 0;
+      }
+      if (k.touch && k.t < 3.6 && !(P2.stun > 0)) {
+        let q3 = null, s2 = 99;
+        for (const l of k.list) if (!l.lock) {
+          const v = hypot3(l.x, l.y);
+          if (v < s2) {
+            s2 = v;
+            q3 = l;
+          }
+        }
+        if (q3) return this.pickGo(q3.id);
       }
       let s = 0.5;
       k.sel = null;
@@ -29062,6 +29156,22 @@
       }
       this.hud.combo(g);
     }
+    // телефон: просто тянешь пальцем, чем дальше протянул, тем сильнее вытянул лапу; тыканье тоже считается
+    pull(k) {
+      const g = this.P && this.P.tear;
+      if (!g || !g.drag || g.ok) return;
+      const o2 = g.tv * 6 | 0;
+      g.tv += k / (0.55 + g.co.length * 0.13);
+      g.fl = 1;
+      if ((g.tv * 6 | 0) > o2) {
+        this.shake = max4(this.shake, 0.3);
+        sfx.creak(g.tv);
+        this.hud.vib(12);
+        const j = this.partJoint(g.b, g.id);
+        if (j) this.spray(j, UP, 10, 0.9);
+      }
+      if (g.tv >= 1) g.ok = 1;
+    }
     pickEnd() {
       this.pk = null;
       this.hud.pick(null);
@@ -29072,7 +29182,7 @@
       var _a2;
       const w = a.want;
       a.want = null;
-      const wb = w && !w.b.dead && w.b.pos.distanceTo(a.pos) - this.bodyR(w.b) < a.m.reach + 2.2 && this.hasPart(w.b, w.id) ? w.b : null, b = wb || this.aimFoe(a, a.m.reach + 0.5, 0.95), p = wb ? { id: w.id } : b && !(b.inv > 0) && (this.nearPart(b, a, "leg") || this.nearPart(b, a, "arm") || this.nearPart(b, a));
+      const wb = w && !w.b.dead && w.b.pos.distanceTo(a.pos) - this.bodyR(w.b) < a.m.reach + (a.player ? 7 : 2.2) && this.hasPart(w.b, w.id) ? w.b : null, b = wb || this.aimFoe(a, a.m.reach + 0.5, 0.95), p = wb ? { id: w.id } : b && !(b.inv > 0) && (this.nearPart(b, a, "leg") || this.nearPart(b, a, "arm") || this.nearPart(b, a));
       if (!p || b.weak > 0 || b.heldBy[0] || b.tear && b.tear.b === a) {
         this.slash(a, a.m.reach, a.m.arc, 1);
         this.mow(a.pos.x + a.fwd.x * 2, a.pos.z + a.fwd.z * 2, 1.8, a.fwd);
@@ -29095,6 +29205,11 @@
         G2.i = 0;
         G2.v = 0;
         G2.left = G2.max = 2.2 + n * 0.75;
+        if (T_LOW) {
+          G2.drag = 1;
+          G2.tv = 0;
+          G2.left = G2.max = 5;
+        }
       }
       b.heldBy = [{ id: p.id, to: this.mouth(a, V4()), s: 0.1, a }];
       sfx.grab();
@@ -29120,7 +29235,8 @@
       g.t += dt;
       if (g.co) {
         g.left -= dt / this.ts;
-        g.v = mixn2(g.v, g.ok ? 1.05 : g.i / g.co.length * 0.92, cl2(dt / this.ts * 9));
+        if (g.drag && !g.ok) g.tv = max4(0, g.tv - dt / this.ts * 0.1);
+        g.v = mixn2(g.v, g.ok ? 1.05 : (g.drag ? g.tv : g.i / g.co.length) * 0.92, cl2(dt / this.ts * 9));
         if (g.left <= 0 && !g.ok) {
           this.endTear(a);
           a.stun = 0.35;
@@ -29261,6 +29377,13 @@
         d *= 1.8;
         a.hide = 0;
       }
+      if (!o2.dot && a.pow > 0) {
+        d *= 1.9;
+        a.pow = 0;
+        third = true;
+      }
+      if (b.down > 0) d *= 1.5;
+      if (b.player && this.live && !o2.dot) d *= 1.1;
       if (b.hide > 0) b.hide = 0;
       if (b.tear && (third || o2.heavy || d > 22)) this.endTear(b);
       if (b.acid > 0) d *= 1.35;
@@ -29279,8 +29402,11 @@
       }
       b.stun = max4(b.stun, third ? 0.32 : 0.09);
       if (!o2.dot) {
-        b.st = max4(0, ((_a2 = b.st) != null ? _a2 : 100) - 7 - (third ? 8 : 0));
-        b.stD = max4(b.stD || 0, 0.3);
+        b.st = max4(0, ((_a2 = b.st) != null ? _a2 : 100) - 6 - d * 0.28 - (third ? 12 : 0));
+        b.stD = max4(b.stD || 0, 0.7);
+        if (b.st <= 0) this.knock(b);
+        b.rk = min4(1.2, (b.rk || 0) + 0.35 + d * 0.022);
+        (b.rkd = b.rkd || V4()).copy(t2);
       }
       if (third) b.wind = 0;
       this.spray(p, t2, 8 + d * 0.9 | 0, 0.9 + d * 0.014);
@@ -29298,10 +29424,37 @@
         if (third || o2.cb) sfx.splat();
         this.hud.hit(b.hp <= 0, a.combo, third, p);
         this.hud.vib(third ? 40 : 18);
-        this.shake = min4(1, 0.16 + d * 0.012 + (third ? 0.3 : 0));
-        if (third || o2.cb) this.slow(0.07, 0.3);
+        this.shake = min4(1, 0.2 + d * 0.014 + (third ? 0.35 : 0));
+        if (!o2.dot) {
+          this.slow(third || o2.cb ? 0.13 : 0.05 + a.w * 4e-3, 0.03);
+          this.kz = (this.kz || 0) + (this.kzs = -(this.kzs || 1)) * (0.022 + d * 16e-4);
+          this.kf = (this.kf || 0) + 3 + d * 0.16;
+          if (this.fp && (third || R2() < 0.25)) this.hud.splat(third ? 2 : 1);
+          this.chip(p, t2, 5 + d * 0.4 | 0, [b.tint.r * 0.3, b.tint.g * 0.16, 0.05], 0.05);
+        }
       } else if (p.distanceTo(this.P.pos) < 20) sfx.bite(1, a.kind, p);
       if (b.hp <= 0) return this.live ? this.goWeak(b, a) : this.kill(b, a, true);
+      if (!o2.dot && !b.tear && !b.heldBy[0] && b.armor <= 0 || b.armor === void 0 && !o2.dot && !b.heldBy[0]) {
+        const L2 = b.lh = b.lh || {};
+        let id = b.lf;
+        if (!id || !this.hasPart(b, id) || R2() < 0.3) {
+          const q3 = this.nearPart(b, a, "leg") || this.nearPart(b, a, "arm");
+          id = q3 && q3.id;
+        }
+        if (id) {
+          b.lf = id;
+          L2[id] = (L2[id] || 0) + d;
+          const left2 = b.body.legs.filter((l) => l.on).length;
+          if (L2[id] > b.max * (b.player ? 0.3 : 0.2) && (left2 > 2 || !id.startsWith("leg"))) {
+            b.lf = null;
+            this.rip(b, id, a, 0);
+            if (a.player) {
+              this.slow(0.16, 0.12);
+              sfx.crunch();
+            }
+          }
+        }
+      }
     }
     angleTo(a) {
       t1.subVectors(a.pos, this.P.pos);
@@ -29605,6 +29758,7 @@
       this.token(a, "D");
       a.cdD = a.m.cdD;
       a.inv = 0.3;
+      if (a.player && this.live) this.dodge(a);
       a.dashT = 0.55;
       a.webT = 0;
       a.wind = 0;
@@ -29615,9 +29769,61 @@
       gust(a.pos.x, a.pos.z, 4.5, 7);
       if (a.player) sfx.whoosh(0.8);
     }
+    // рывок в самый миг удара: враг промахивается, теряет равновесие, твой ответ вдвое сильнее
+    threat() {
+      const P2 = this.P;
+      let r = null;
+      for (const b of this.ag) if (this.foeOf(P2, b) && b.tele && (b.wind > 0 && b.wind < 0.34 || b.windH > 0) && b.lock === P2 && b.pos.distanceTo(P2.pos) < b.m.reach + this.bodyR(P2) + 3) r = b;
+      return r;
+    }
+    dodge(P2) {
+      var _a2;
+      const b = this.threat();
+      if (!b) return;
+      b.wind = b.windH = 0;
+      b.tele = 0;
+      b.want = null;
+      b.stun = max4(b.stun, 1);
+      b.st = max4(0, ((_a2 = b.st) != null ? _a2 : 100) - 35);
+      b.cd = 1;
+      P2.pow = 2.2;
+      P2.st = min4(100, (P2.st || 0) + 25);
+      this.slow(0.55, 0.22);
+      this.hud.comboName({ n: "\u0423\u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F!", k: "" });
+      sfx.whoosh(1.4);
+      sfx.combo(3);
+      this.hud.vib(25);
+      if (b.st <= 0) this.knock(b);
+    }
+    // сбить с ног: лежит на спине, дрыгает лапами, урон по нему в полтора раза больше
+    knock(b) {
+      if (b.down > 0 || b.dnC > 0 || b.dead || b.weak > 0 || b.tear && b.tear.co) return;
+      b.down = b.player ? 0.8 : 1.9;
+      b.downT = b.down;
+      b.dnC = 7;
+      b.stun = max4(b.stun, b.down);
+      b.wind = b.windH = b.windS = b.windL = 0;
+      b.tele = 0;
+      if (b.tear) this.endTear(b);
+      if (b.gr) {
+        b.vel.y = 6;
+        b.gr = false;
+      }
+      b.dnS = R2() < 0.5 ? -1 : 1;
+      b.st = 55;
+      this.chip(b.pos, UP, 22, [0.4, 0.3, 0.2], 0.07);
+      if (b.player) {
+        this.shake = 1;
+        this.hud.vib([70, 30, 70]);
+      }
+      if (b.pos.distanceTo(this.P.pos) < 25) {
+        sfx.thump(0.5);
+        sfx.crunch(b.pos);
+      }
+    }
     // ---- шаг существа
     act(a, dt) {
-      for (const k of ["cd", "cdS", "cdE", "cdH", "cdD", "slow", "stun", "hurtT", "chomp", "act2", "loud", "know", "acid", "webT", "inv", "comboT", "lockT", "actT", "rage", "hide", "armor", "wrT", "dashT", "cbT", "tok"]) if (a[k] > 0) a[k] -= dt;
+      for (const k of ["cd", "cdS", "cdE", "cdH", "cdD", "slow", "stun", "hurtT", "chomp", "act2", "loud", "know", "acid", "webT", "inv", "comboT", "lockT", "actT", "rage", "hide", "armor", "wrT", "dashT", "cbT", "tok", "pow", "down", "dnC"]) if (a[k] > 0) a[k] -= dt;
       this.stam(a, dt);
       if (a.fin) return;
       if (a.rage > 0 && a.cd > 0) a.cd -= dt * 0.7;
@@ -29698,7 +29904,7 @@
       }
       if (I2.atkTap && (a.cd > 0 || a.stun > 0)) a.bufT = 0.35;
       else if (a.bufT > 0) a.bufT -= dt;
-      if (a.stun <= 0) {
+      if (a.stun <= 0 && !(a.down > 0)) {
         if (I2.atk || I2.atkTap || a.bufT > 0) {
           if (!(a.cd > 0)) a.bufT = 0;
           this.attack(a);
@@ -30360,8 +30566,12 @@
       c.up.copy(UP);
       c.lookAt(tgt);
       if (this.fp && this.fk < 0.5) c.rotateZ(-this.lp * 0.025 - (P2.stun > 0 ? sin6(n * 30) * 0.03 : 0));
-      const fv = mixn2((this.fp ? this.wide ? 80 : 94 : this.wide ? 60 : 74) + sp * 5 + (P2.inv > 0 || P2.rage > 0 ? 7 : 0) + (P2.leap ? 12 : 0) - (this.pk ? 26 : P2.tear && P2.tear.co ? 18 : 0), 48, this.fk);
-      c.fov += (fv - c.fov) * cl2(dt0 * 6);
+      const fv = mixn2((this.fp ? this.wide ? 70 : 84 : this.wide ? 58 : 72) + sp * 5 + (P2.inv > 0 || P2.rage > 0 ? 7 : 0) + (P2.leap ? 12 : 0) - (this.aimT && !P2.dead ? 5 : 0), 48, this.fk), zb = this.pk ? this.pk.b : P2.tear && P2.tear.co ? P2.tear.b : P2.want ? P2.want.b : null, fz = zb ? cl2(Math.atan(this.bodyR(zb) * 2.7 / max4(0.6, e.distanceTo(zb.pos))) * 114.6, 26, 66) : 0;
+      this.kz = (this.kz || 0) * (1 - cl2(dt0 * 11));
+      this.kf = (this.kf || 0) * (1 - cl2(dt0 * 9));
+      this.fvv = this.fvv === void 0 ? fv : this.fvv + ((fz && !F ? fz : fv) - this.fvv) * cl2(dt0 * 8);
+      c.fov = this.fvv - min4(9, this.kf);
+      if (this.fp && !F) c.rotateZ(this.kz + (P2.down > 0 ? sin6(PI6 * P2.down / P2.downT) * 0.7 * (P2.dnS || 1) : 0));
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
       const dec = cl2(dt0 * 2.4);
@@ -30391,8 +30601,8 @@
       let st;
       if (a.kind === "mantis") {
         const w = a.wind > 0;
-        st = w ? -0.12 : k < 0.22 ? 1 : max4(0, 1 - (k - 0.22) / 0.3);
-      } else st = a.wind > 0 ? -0.2 : k < 0.32 ? 1 : max4(0, 1 - (k - 0.32) / 0.4);
+        st = w ? a.tele ? -0.62 : -0.12 : k < 0.22 ? 1 : max4(0, 1 - (k - 0.22) / 0.3);
+      } else st = a.wind > 0 ? a.tele ? -0.75 : -0.2 : k < 0.32 ? 1 : max4(0, 1 - (k - 0.32) / 0.4);
       if (a.windL > 0 || a.leap) st = a.leap && a.vel.y < -4 ? 0.55 : -0.55;
       else if (a.windH > 0) st = -0.45;
       else if (a.tear || a.fin && a.fin.a === a) st = 0.35 + 0.25 * sin6(b.t * 24);
@@ -30450,7 +30660,7 @@
       else U.seg.value.copy(cp);
       const fc = P2.pos;
       if (this.sun.castShadow) {
-        const s = 60 / this.sun.shadow.mapSize.x, ax = t1.crossVectors(UP, SUN).normalize(), ay = t2.crossVectors(SUN, ax), T4 = this.sun.target.position.set(fc.x + this.look.x * 11, 0, fc.z + this.look.z * 11), a = T4.dot(ax), b = T4.dot(ay);
+        const s = 48 / this.sun.shadow.mapSize.x, ax = t1.crossVectors(UP, SUN).normalize(), ay = t2.crossVectors(SUN, ax), T4 = this.sun.target.position.set(fc.x + this.look.x * 11, 0, fc.z + this.look.z * 11), a = T4.dot(ax), b = T4.dot(ay);
         T4.addScaledVector(ax, Math.round(a / s) * s - a).addScaledVector(ay, Math.round(b / s) * s - b);
       } else this.sun.target.position.copy(fc);
       this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 85);
@@ -30485,7 +30695,21 @@
         const cd = a.pos.distanceTo(cp);
         if (cd > 80) continue;
         pool2.lo = cd > (a.kind === "spider" ? 24 : 15) * (T_LOW ? 0.5 : 1);
-        pool2.line = !a.dead && !a.player && cd < 52 && (a === this.aimT || this.seen(P2, a) || cd < 14) ? a === this.aimT ? HOTL : RED : null;
+        pool2.line = this.pk && this.pk.b === a ? HOTL : null;
+        const u0 = a.up, l0 = a.lift;
+        a.rk = (a.rk || 0) * (1 - cl2(dt * 9));
+        if (!a.dead && (a.rk > 0.01 || a.down > 0)) {
+          const n = this.uq = this.uq || V4();
+          n.copy(u0);
+          if (a.rk > 0.01 && a.rkd) n.addScaledVector(a.rkd, a.rk * 0.6);
+          if (a.down > 0) {
+            const e = a.downT - a.down, k = cl2(e * 5) * cl2(a.down * 4), th = k * PI6 * 0.97, r = t1.crossVectors(a.fwd, u0).normalize();
+            n.copy(u0).multiplyScalar(cos6(th)).addScaledVector(r, sin6(th) * (a.dnS || 1));
+            a.lift = true;
+          }
+          n.addScaledVector(a.fwd, -n.dot(a.fwd)).normalize();
+          a.up = n;
+        }
         pool2.weak = null;
         if (a.hide > 0) {
           if (!a.player) pool2.line = null;
@@ -30505,6 +30729,8 @@
           o2.head = h;
           a.body.was = w;
         } else drawBug(pool2, a, dt);
+        a.up = u0;
+        a.lift = l0;
         const wv = a.husk ? 1 : a.fin && a.fin.b === a ? a.fin.w || 0 : 0;
         if ((a.webT > 0 || wv > 0) && nwr < 170) {
           const r0 = this.bodyR(a) * (wv ? 0.98 : 1.05), k = wv ? 1 : min4(1, a.webT * 3);
@@ -30875,7 +31101,7 @@
   }
   function how() {
     const m = MOBS[S.mob];
-    modal("<h2>".concat(m.n, '</h2><div class="keys">').concat([["\u041B\u041A\u041C", m.atk, "\u0434\u0435\u0440\u0436\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u0438\u0442\u044C \u043F\u043E\u0434\u0440\u044F\u0434"], ["\u041F\u041A\u041C", m.hvy, T3 ? "\u0432\u0440\u0435\u043C\u044F \u0437\u0430\u043C\u0440\u0451\u0442. \u0422\u043A\u043D\u0438 \u0432 \u043B\u0430\u043F\u0443, \u043F\u043E\u0442\u043E\u043C \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0441\u0442\u0440\u0435\u043B\u043A\u0438" : "\u0432\u0440\u0435\u043C\u044F \u0437\u0430\u043C\u0440\u0451\u0442. \u041D\u0430\u0436\u043C\u0438 \u0446\u0438\u0444\u0440\u0443 \u043D\u0430 \u043B\u0430\u043F\u0435, \u043F\u043E\u0442\u043E\u043C \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0441\u0442\u0440\u0435\u043B\u043A\u0438 \u043D\u0430 WASD"], ["Q", m.spec, m.sd], ["E", m.s2, m.s2d], ["\u041F\u0440\u043E\u0431\u0435\u043B", "\u0420\u044B\u0432\u043E\u043A", "\u0432 \u044D\u0442\u043E\u0442 \u043C\u0438\u0433 \u043F\u043E \u0442\u0435\u0431\u0435 \u043D\u0435 \u043F\u043E\u043F\u0430\u0441\u0442\u044C"]].map(([k, n, d]) => "".concat(T3 ? "" : key2(k), "<span><b>").concat(n, "</b>: ").concat(d, "</span>")).join(""), "</div><h3>\u041A\u043E\u043C\u0431\u043E</h3>").concat(comboList(), "<p><b>\u0421\u0438\u043B\u044B.</b> \u041A\u0430\u0436\u0434\u044B\u0439 \u043F\u0440\u0438\u0451\u043C \u0442\u0440\u0430\u0442\u0438\u0442 \u0436\u0451\u043B\u0442\u0443\u044E \u043F\u043E\u043B\u043E\u0441\u043A\u0443. \u041F\u0443\u0441\u0442\u0430\u044F: \u0431\u044C\u0451\u0448\u044C \u0441\u043B\u0430\u0431\u043E, \u0440\u0432\u0430\u0442\u044C \u043D\u0435\u043B\u044C\u0437\u044F. \u041F\u043E\u0441\u0442\u043E\u044F\u043B: \u0432\u0435\u0440\u043D\u0443\u043B\u0430\u0441\u044C. \u0423 \u0432\u0440\u0430\u0433\u0430 \u043E\u043D\u0430 \u0442\u043E\u0436\u0435 \u0435\u0441\u0442\u044C: \u0432\u044B\u043C\u043E\u0442\u0430\u0439 \u0435\u0433\u043E, \u0438 \u043B\u0430\u043F\u0443 \u043E\u0442\u043E\u0440\u0432\u0430\u0442\u044C \u043B\u0435\u0433\u0447\u0435. \u041F\u043E\u0434\u0441\u0432\u0435\u0447\u0435\u043D\u043D\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442 \u043A\u043E\u043C\u0431\u043E.</p><p>\u0412\u0440\u0430\u0433 \u043E\u0441\u043B\u0430\u0431 \u0438 \u0448\u0430\u0442\u0430\u0435\u0442\u0441\u044F? \u041F\u043E\u0434\u043E\u0439\u0434\u0438 \u0438 \u0436\u043C\u0438 <b>\u0414\u043E\u0431\u0438\u0442\u044C</b>, \u0434\u0430\u043B\u044C\u0448\u0435 \u0441\u0442\u0443\u0447\u0438 \u043F\u043E \u043A\u043D\u043E\u043F\u043A\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u043D\u0435\u0433\u043E. \u0414\u043E\u0431\u0438\u0432\u0430\u044E\u0442 \u0442\u0435\u0431\u044F: \u0441\u0442\u0443\u0447\u0438, \u0447\u0442\u043E\u0431\u044B \u0432\u044B\u0440\u0432\u0430\u0442\u044C\u0441\u044F. \u0421\u0445\u0432\u0430\u0442\u0438\u043B\u0438 \u0437\u0430 \u043B\u0430\u043F\u0443: \u0436\u043C\u0438 <b>\u0420\u044B\u0432\u043E\u043A</b>. ").concat(T3 ? "\u041A\u043D\u043E\u043F\u043A\u0430 \xAB\u0412\u0438\u0434\xBB \u043C\u0435\u043D\u044F\u0435\u0442 \u0432\u0438\u0434 \u0438\u0437 \u0433\u043B\u0430\u0437 \u0438 \u0441\u0437\u0430\u0434\u0438." : "<b>F</b> \u0432\u0437\u044F\u0442\u044C, <b>R</b> \u043B\u0435\u0447\u0438\u0442\u044C\u0441\u044F, <b>V</b> \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u0438\u0434, <b>Shift</b> \u0438\u0434\u0442\u0438 \u0442\u0438\u0445\u043E.", '</p><button class="go" data-close="1">\u041F\u043E\u043D\u044F\u043B</button>'));
+    modal("<h2>".concat(m.n, '</h2><div class="keys">').concat([["\u041B\u041A\u041C", m.atk, "\u0434\u0435\u0440\u0436\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u0438\u0442\u044C \u043F\u043E\u0434\u0440\u044F\u0434"], ["\u041F\u041A\u041C", m.hvy, T3 ? "\u0432\u0440\u0435\u043C\u044F \u0437\u0430\u043C\u0440\u0451\u0442. \u0422\u043A\u043D\u0438 \u0432 \u043B\u0430\u043F\u0443 \u0438 \u0442\u044F\u043D\u0438 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u043F\u043E \u044D\u043A\u0440\u0430\u043D\u0443, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043E\u0442\u043E\u0440\u0432\u0451\u0442\u0441\u044F" : "\u0432\u0440\u0435\u043C\u044F \u0437\u0430\u043C\u0440\u0451\u0442. \u041D\u0430\u0436\u043C\u0438 \u0446\u0438\u0444\u0440\u0443 \u043D\u0430 \u043B\u0430\u043F\u0435, \u043F\u043E\u0442\u043E\u043C \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0441\u0442\u0440\u0435\u043B\u043A\u0438 \u043D\u0430 WASD"], ["Q", m.spec, m.sd], ["E", m.s2, m.s2d], ["\u041F\u0440\u043E\u0431\u0435\u043B", "\u0420\u044B\u0432\u043E\u043A", "\u0432\u0440\u0430\u0433 \u0437\u0430\u043C\u0430\u0445\u043D\u0443\u043B\u0441\u044F, \u043A\u043D\u043E\u043F\u043A\u0430 \u0437\u0430\u0433\u043E\u0440\u0435\u043B\u0430\u0441\u044C: \u0436\u043C\u0438. \u041E\u043D \u043F\u0440\u043E\u043C\u0430\u0436\u0435\u0442, \u0430 \u0442\u0432\u043E\u0439 \u043E\u0442\u0432\u0435\u0442 \u0432\u0434\u0432\u043E\u0435 \u0441\u0438\u043B\u044C\u043D\u0435\u0435"]].map(([k, n, d]) => "".concat(T3 ? "" : key2(k), "<span><b>").concat(n, "</b>: ").concat(d, "</span>")).join(""), "</div><h3>\u041A\u043E\u043C\u0431\u043E</h3>").concat(comboList(), "<p><b>\u0421\u0431\u0438\u0442\u044C \u0441 \u043D\u043E\u0433.</b> \u0411\u0435\u0439 \u0431\u0435\u0437 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438: \u043A\u043E\u0433\u0434\u0430 \u0443 \u0432\u0440\u0430\u0433\u0430 \u043A\u043E\u043D\u0447\u0438\u0442\u0441\u044F \u0436\u0451\u043B\u0442\u0430\u044F \u043F\u043E\u043B\u043E\u0441\u043A\u0430, \u043E\u043D \u0443\u043F\u0430\u0434\u0451\u0442 \u043D\u0430 \u0441\u043F\u0438\u043D\u0443. \u041B\u0435\u0436\u0430\u0447\u0435\u0433\u043E \u0431\u044C\u0451\u0448\u044C \u0432 \u043F\u043E\u043B\u0442\u043E\u0440\u0430 \u0440\u0430\u0437\u0430 \u0441\u0438\u043B\u044C\u043D\u0435\u0435. \u0418\u0441\u043A\u0443\u0441\u0430\u043D\u043D\u0430\u044F \u043B\u0430\u043F\u0430 \u043E\u0442\u043B\u0435\u0442\u0430\u0435\u0442 \u0441\u0430\u043C\u0430.</p><p><b>\u0421\u0438\u043B\u044B.</b> \u041A\u0430\u0436\u0434\u044B\u0439 \u043F\u0440\u0438\u0451\u043C \u0442\u0440\u0430\u0442\u0438\u0442 \u0436\u0451\u043B\u0442\u0443\u044E \u043F\u043E\u043B\u043E\u0441\u043A\u0443. \u041F\u0443\u0441\u0442\u0430\u044F: \u0431\u044C\u0451\u0448\u044C \u0441\u043B\u0430\u0431\u043E, \u0440\u0432\u0430\u0442\u044C \u043D\u0435\u043B\u044C\u0437\u044F. \u041F\u043E\u0441\u0442\u043E\u044F\u043B: \u0432\u0435\u0440\u043D\u0443\u043B\u0430\u0441\u044C. \u0423 \u0432\u0440\u0430\u0433\u0430 \u043E\u043D\u0430 \u0442\u043E\u0436\u0435 \u0435\u0441\u0442\u044C: \u0432\u044B\u043C\u043E\u0442\u0430\u0439 \u0435\u0433\u043E, \u0438 \u043B\u0430\u043F\u0443 \u043E\u0442\u043E\u0440\u0432\u0430\u0442\u044C \u043B\u0435\u0433\u0447\u0435. \u041F\u043E\u0434\u0441\u0432\u0435\u0447\u0435\u043D\u043D\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442 \u043A\u043E\u043C\u0431\u043E.</p><p>\u0412\u0440\u0430\u0433 \u043E\u0441\u043B\u0430\u0431 \u0438 \u0448\u0430\u0442\u0430\u0435\u0442\u0441\u044F? \u041F\u043E\u0434\u043E\u0439\u0434\u0438 \u0438 \u0436\u043C\u0438 <b>\u0414\u043E\u0431\u0438\u0442\u044C</b>, \u0434\u0430\u043B\u044C\u0448\u0435 \u0441\u0442\u0443\u0447\u0438 \u043F\u043E \u043A\u043D\u043E\u043F\u043A\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u043D\u0435\u0433\u043E. \u0414\u043E\u0431\u0438\u0432\u0430\u044E\u0442 \u0442\u0435\u0431\u044F: \u0441\u0442\u0443\u0447\u0438, \u0447\u0442\u043E\u0431\u044B \u0432\u044B\u0440\u0432\u0430\u0442\u044C\u0441\u044F. \u0421\u0445\u0432\u0430\u0442\u0438\u043B\u0438 \u0437\u0430 \u043B\u0430\u043F\u0443: \u0436\u043C\u0438 <b>\u0420\u044B\u0432\u043E\u043A</b>. ").concat(T3 ? "\u041A\u043D\u043E\u043F\u043A\u0430 \xAB\u0412\u0438\u0434\xBB \u043C\u0435\u043D\u044F\u0435\u0442 \u0432\u0438\u0434 \u0438\u0437 \u0433\u043B\u0430\u0437 \u0438 \u0441\u0437\u0430\u0434\u0438." : "<b>F</b> \u0432\u0437\u044F\u0442\u044C, <b>R</b> \u043B\u0435\u0447\u0438\u0442\u044C\u0441\u044F, <b>V</b> \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u0438\u0434, <b>Shift</b> \u0438\u0434\u0442\u0438 \u0442\u0438\u0445\u043E.", '</p><button class="go" data-close="1">\u041F\u043E\u043D\u044F\u043B</button>'));
     if (T3) $("modal").querySelector(".keys").classList.add("one");
   }
   function toMenu(t = "go") {
@@ -31105,7 +31331,7 @@
       }
     },
     pickAt(x, y) {
-      let b = null, s = 80;
+      let b = null, s = T3 ? 900 : 80;
       for (const id in this.pd) {
         const e = this.pd[id], d = Math.hypot(e.x - x, e.y - y) + (e.lock ? 12 : 0);
         if (d < s) {
@@ -31161,6 +31387,15 @@
     // стрелки отрыва
     combo(g) {
       const e = $("co");
+      $("hud").classList.toggle("drag", !!(g && g.drag));
+      if (g && g.drag) {
+        e.hidden = false;
+        $("hud").classList.add("aiming", "tearing");
+        this.co = g;
+        $("coT").textContent = "\u0422\u044F\u043D\u0438 \u043F\u0430\u043B\u044C\u0446\u0435\u043C!";
+        $("coA").innerHTML = "<span>".concat(partName(g.b.kind, g.id), "</span>");
+        return;
+      }
       e.hidden = !g;
       $("hud").classList.toggle("aiming", !!g);
       $("hud").classList.toggle("tearing", !!g);
@@ -31246,7 +31481,7 @@
         }
         const cl3 = b.weak > 0 ? "weak" : b === g.aimT ? "aim" : "";
         if (e.className !== cl3) e.className = cl3;
-        e.style.transform = "translate(".concat(x | 0, "px,").concat(Math.max(54, y) | 0, "px) translate(-50%,-100%)");
+        e.style.transform = "translate(".concat(x | 0, "px,").concat(Math.max(88, y) | 0, "px) translate(-50%,-100%)");
         e.style.opacity = d < 26 ? 1 : 0.6;
         setW(e.children[1].firstChild, Math.max(0, b.hp / b.max));
         setW(e.children[2].firstChild, ((_a2 = b.st) != null ? _a2 : 100) / 100);
@@ -31302,7 +31537,12 @@
       const tr = g.P.tear;
       if (tr && tr.co) {
         if (this.co !== tr) this.combo(tr);
-        setW($("coB").firstElementChild, Math.max(0, tr.left / tr.max));
+        setW($("coB").firstElementChild, tr.drag ? Math.min(1, tr.tv) : Math.max(0, tr.left / tr.max));
+      }
+      const th = !!g.threat();
+      if (hudQ.th !== th) {
+        hudQ.th = th;
+        $("bD").classList.toggle("kill", th);
       }
       const hd = !!g.P.heldBy[0] && !g.P.fin && !g.P.dead;
       if (hudQ.hd !== hd) {
@@ -31501,6 +31741,7 @@
       }
     });
   } else {
+    const fing = {};
     let st = null, lk = null, sw = null;
     const s = $("stick"), kn = s.firstElementChild;
     gl.addEventListener("pointerdown", (e) => {
@@ -31510,8 +31751,13 @@
         return;
       }
       if (e.target.closest("button")) return;
+      fing[e.pointerId] = [px2(e), py2(e)];
       if (game.pk) {
         hud.pickAt(px2(e), py2(e));
+        return;
+      }
+      if (game.P && game.P.tear && game.P.tear.drag) {
+        game.pull(0.1);
         return;
       }
       if (game.P && game.P.tear && game.P.tear.co) {
@@ -31528,7 +31774,13 @@
     });
     addEventListener("pointermove", (e) => {
       if (mode !== "game") return;
-      const X = px2(e), Y = py2(e);
+      const X = px2(e), Y = py2(e), F02 = fing[e.pointerId];
+      if (game.P && game.P.tear && game.P.tear.drag) {
+        if (F02) game.pull(Math.hypot(X - F02[0], Y - F02[1]) / VH);
+        fing[e.pointerId] = [X, Y];
+        return;
+      }
+      if (F02) fing[e.pointerId] = [X, Y];
       if (sw && e.pointerId === sw.id) {
         const x = X - sw.x, y = Y - sw.y;
         if (Math.hypot(x, y) > 26) {
@@ -31558,6 +31810,7 @@
       game.combo(+b.dataset.d);
     });
     const up = (e) => {
+      delete fing[e.pointerId];
       if (sw && e.pointerId === sw.id) sw = null;
       if (st && e.pointerId === st.id) {
         st = null;

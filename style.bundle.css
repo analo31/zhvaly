@@ -1735,3 +1735,105 @@ kbd {
   bottom: 0;
   z-index: 1;
 }
+.touch .aiming #btns,
+.touch .aiming #stick,
+.touch .aiming #bU {
+  visibility: hidden;
+}
+.touch #pickD i {
+  width: 50px;
+  height: 50px;
+  margin: -25px 0 0 -25px;
+  background: #fff2;
+  border-width: 2px;
+}
+.drag #coP {
+  display: none !important;
+}
+.drag #coT {
+  font-size: 44px;
+}
+.drag #coA span {
+  font-size: 18px;
+}
+.drag #coB {
+  width: min(420px, 60%);
+  height: 12px;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+.drag #coB i {
+  background: #d8432a;
+}
+#btns button,
+#btns #bA,
+#btns #bH,
+#btns #bS,
+#btns #bE,
+.touch #btns #bL {
+  background: #0b0a0759;
+  border: 1px solid #ffffff3d;
+  font-weight: 600;
+  color: #ffffffe0;
+}
+.touch #btns button {
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+}
+.touch #btns #bA {
+  width: 92px;
+  height: 92px;
+  font-size: 15px;
+  border: 2px solid #ffffff70;
+}
+#btns #bA.kill {
+  background: #a8701299;
+}
+#btns #bD.kill {
+  background: #c8412acc;
+  border-color: #fff;
+}
+#btns #bA.in {
+  box-shadow: none;
+  border-color: #fff;
+}
+#stick {
+  border: 1px solid #ffffff3d;
+  background: #0b0a0733;
+}
+#stick i {
+  background: #ffffff70;
+  width: 44px;
+  height: 44px;
+  left: 39px;
+  top: 39px;
+}
+#hp .bar i {
+  background: #a63a28;
+}
+#hp #st i {
+  background: #c9a43a;
+}
+#hp b {
+  font-size: 26px;
+}
+.touch #hp b {
+  font-size: 18px;
+}
+.touch #hp .bar {
+  height: 7px;
+}
+#hp #st {
+  height: 4px;
+}
+#timer {
+  font-size: 28px;
+  font-weight: 700;
+}
+#cbn b {
+  color: #f3ead6;
+  font-size: 42px;
+}
+#gore {
+  filter: saturate(.75) brightness(.42);
+}
