@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Жвалы. Ночь</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css?v=1798475189"></head><body>
+<canvas id="gl"></canvas>
+<div id="top" hidden><b id="nt">Ночь 1</b><span id="state"></span><u><i id="aw"></i></u></div>
+<div id="smell" hidden><i></i></div><div id="dot" hidden></div><div id="msg"></div>
+<div id="ctl" hidden><div id="joy"><i id="knob"></i></div><button id="bLamp" class="on"><svg viewBox="0 0 24 24"><path d="M3 9h7l5-3v12l-5-3H3zM18 8l3-2M19 12h3M18 16l3 2"/></svg><span>Фонарик</span></button><button id="bLeap"><span id="bLeapT">Прыжок</span></button></div>
+<div id="fight" class="wait" hidden><div id="balance"><i></i><i></i><i></i><b id="bal"></b><i></i><i></i><i></i></div><h2 id="see"></h2><div id="tm"><i id="ring"></i></div>
+<div id="acts"><button data-m="throw"><svg viewBox="0 0 48 48"><path d="M8 36C8 14 38 10 40 30M40 30l-7-4M40 30l4-7"/></svg><b>Бросить</b><kbd>W</kbd></button><button data-m="break"><svg viewBox="0 0 48 48"><path d="M6 32L20 14 27 24M31 21L42 34M24 16l3-6M31 14l5-4"/></svg><b>Ломать лапу</b><kbd>A</kbd></button><button data-m="bite"><svg viewBox="0 0 48 48"><path d="M10 8c-4 14 2 26 12 30C16 28 16 18 20 10M38 8c4 14-2 26-12 30 6-10 6-20 2-28"/></svg><b>Кусать</b><kbd>S</kbd></button></div></div>
+<div id="moves" hidden><div class="cap"><h2 id="mvn"></h2><p id="mvd"></p></div><div id="list"></div><div class="row"><button id="slow">Медленно</button><button id="back">Назад</button></div></div>
+<main id="menu" hidden><h1>Жвалы<em>Ночь</em></h1><p>Ты богомол. Где-то рядом паук. Побеждает тот, кто заметит первым.</p><div class="row"><button id="play" class="big">Охота</button><button id="train">Посмотреть приёмы</button></div><p id="best"></p>
+<dl class="pc"><dt>WASD</dt><dd>ползти, хоть по потолку</dd><dt>Shift</dt><dd>бежать, но громко</dd><dt>Клик</dt><dd>прыжок и нападение</dd><dt>F</dt><dd>фонарик</dd></dl><dl class="ph"><dt>Слева</dt><dd>ползти, до упора значит бежать</dd><dt>Справа</dt><dd>смотреть</dd></dl></main>
+<section id="end" hidden><h1 id="endh"></h1><p id="endp"></p><div class="row"><button id="again" class="big"></button><button id="home">В меню</button></div></section>
+<div id="load"><h1>Жвалы<em>Ночь</em></h1><p id="loadt">Загружаю</p><div class="bar"><i id="loadb"></i></div></div>
+<script src="game.js?v=1798475189"></script></body></html>
