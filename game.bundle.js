@@ -29383,7 +29383,7 @@
         third = true;
       }
       if (b.down > 0) d *= 1.5;
-      if (b.player && this.live && !o2.dot) d *= 1.1;
+      if (b.player && this.live && !o2.dot) d *= 1.25;
       if (b.hide > 0) b.hide = 0;
       if (b.tear && (third || o2.heavy || d > 22)) this.endTear(b);
       if (b.acid > 0) d *= 1.35;
